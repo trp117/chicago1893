@@ -1971,8 +1971,9 @@ async function submitTurn(playerInput, { isChoice = false, definingChoiceId = nu
   inputEl.value = '';
   scrollHintEl.classList.remove('visible');
   choicesAreaWrapEl.classList.add('hidden');
-  // One loader per turn: the feed's thinking-dots. The bottom-bar #stream-options-dots stays
-  // hidden (it duplicated them); the restore paths below still add 'hidden', a no-op now.
+  // One loader at a time: the feed's thinking-dots until the narrative arrives, then the
+  // bottom-bar #stream-options-dots (shown on narrative_end, below) until the choices fade in.
+  // Never shown here on submit — that stacked both loaders.
   submitBtn.disabled = true;
 
   // Fade out current narrative, fetch in parallel so network isn't blocked by animation
@@ -2057,7 +2058,14 @@ async function submitTurn(playerInput, { isChoice = false, definingChoiceId = nu
           paintStream();
         } else if (evt.type === 'narrative_end') {
           streamComplete = true;
-          if (streamEl) paintStream();
+          // The narrative is in; the choices are still generating. Hand the loader to the bottom
+          // bar — but only once the feed's thinking-dots are gone (streamEl exists). A held
+          // stream (typed-reversal guard) sends no chunks, so its thinking-dots stay the one
+          // loader until done. Hidden again where the choices fade in, or on care/error.
+          if (streamEl) {
+            paintStream();
+            streamOptionsDots.classList.remove('hidden');
+          }
         } else if (evt.type === 'scene') {
           streamBridge = evt.scene?.bridge || null;
           // The header leads the prose: it shows the narrated scene before its first words stream in.
@@ -2175,6 +2183,8 @@ async function submitTurn(playerInput, { isChoice = false, definingChoiceId = nu
       }
     }
   } finally {
+    // A stream that throws after narrative_end must not leave the bottom-bar loader running.
+    streamOptionsDots.classList.add('hidden');
     if (sceneHeaderRollback) {
       currentScene = sceneHeaderRollback;
       updateLocationDisplay(sceneHeaderRollback.location_id);
