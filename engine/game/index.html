@@ -976,6 +976,26 @@ const formEl     = document.getElementById('input-form');
 const inputEl    = document.getElementById('player-input');
 const choicesAreaWrapEl = document.getElementById('choices-area-wrap');
 const streamOptionsDots = document.getElementById('stream-options-dots');
+
+// The bottom-bar loader covers ONE wait: the narrative has streamed in (narrative_end) and the
+// choices are still generating. submitTurn and startGame both arm it from their narrative_end
+// handling; every path that shows choices, fails or resets calls hideOptionsLoader(). The grace
+// delay is the instant-case guard: when `done` lands right behind narrative_end (a pre-warmed
+// /start already buffered, a fast turn) the dots never appear, rather than flashing for a frame.
+const OPTIONS_LOADER_GRACE_MS = 200;
+let optionsLoaderTimer = null;
+function showOptionsLoaderSoon() {
+  clearTimeout(optionsLoaderTimer);
+  optionsLoaderTimer = setTimeout(() => {
+    optionsLoaderTimer = null;
+    streamOptionsDots.classList.remove('hidden');
+  }, OPTIONS_LOADER_GRACE_MS);
+}
+function hideOptionsLoader() {
+  clearTimeout(optionsLoaderTimer);
+  optionsLoaderTimer = null;
+  streamOptionsDots.classList.add('hidden');
+}
 const submitBtn         = formEl.querySelector('button[type="submit"]');
 
 function applyFreeInputMode(allowed) {
@@ -2064,7 +2084,7 @@ async function submitTurn(playerInput, { isChoice = false, definingChoiceId = nu
           // loader until done. Hidden again where the choices fade in, or on care/error.
           if (streamEl) {
             paintStream();
-            streamOptionsDots.classList.remove('hidden');
+            showOptionsLoaderSoon();
           }
         } else if (evt.type === 'scene') {
           streamBridge = evt.scene?.bridge || null;
@@ -2084,11 +2104,11 @@ async function submitTurn(playerInput, { isChoice = false, definingChoiceId = nu
           else dotsEl.remove();
           entryEl.remove();
           pendingEntryEl = null;
-          streamOptionsDots.classList.add('hidden');
+          hideOptionsLoader();
           renderCareCard(evt.message, storyBeforeTurn, evt.kind);
           return;
         } else if (evt.type === 'error') {
-          streamOptionsDots.classList.add('hidden');
+          hideOptionsLoader();
           choicesAreaWrapEl.classList.remove('hidden');
           submitBtn.disabled = false;
           if (streamEl) streamEl.remove();
@@ -2101,7 +2121,7 @@ async function submitTurn(playerInput, { isChoice = false, definingChoiceId = nu
     }
 
     if (!output || !nextState) {
-      streamOptionsDots.classList.add('hidden');
+      hideOptionsLoader();
       choicesAreaWrapEl.classList.remove('hidden');
       submitBtn.disabled = false;
       if (streamEl) streamEl.remove();
@@ -2134,7 +2154,7 @@ async function submitTurn(playerInput, { isChoice = false, definingChoiceId = nu
     sceneHeaderRollback = null;
     updateCandleIndicator(gameState.remainingMinutes, scenario?.sessionTargetMinutes || 15);
 
-    streamOptionsDots.classList.add('hidden');
+    hideOptionsLoader();
     choicesAreaWrapEl.classList.remove('hidden');    // display:block before setting opacity
     choicesAreaWrapEl.style.opacity = '0';
     void choicesAreaWrapEl.offsetHeight;             // force reflow so transition fires from opacity:0
@@ -2184,7 +2204,7 @@ async function submitTurn(playerInput, { isChoice = false, definingChoiceId = nu
     }
   } finally {
     // A stream that throws after narrative_end must not leave the bottom-bar loader running.
-    streamOptionsDots.classList.add('hidden');
+    hideOptionsLoader();
     if (sceneHeaderRollback) {
       currentScene = sceneHeaderRollback;
       updateLocationDisplay(sceneHeaderRollback.location_id);
@@ -3140,8 +3160,8 @@ async function startGame(roleId, narrativeStyle, briefingContext = {}) {
   renderSidebar();
   updateLocationDisplay(gameState.location);
 
-  // Hide the choices area while the opening generates. The feed's thinking-dots (below) are the
-  // only loader; #stream-options-dots stays hidden.
+  // Hide the choices area while the opening generates. The feed's thinking-dots (below) cover the
+  // prose; the bottom-bar dots take over on narrative_end, as on a turn — never both at once.
   scrollHintEl.classList.remove('visible');
   choicesAreaWrapEl.classList.add('hidden');
   submitBtn.disabled = true;
@@ -3207,6 +3227,10 @@ async function startGame(roleId, narrativeStyle, briefingContext = {}) {
           }
           streamBuffer += evt.text;
           streamEl.innerHTML = '<p>' + streamBuffer.replace(/\*([^*]+)\*/g, '<em>$1</em>').replace(/\n\n/g, '</p><p>').replace(/\n/g, '<br>') + '</p>';
+        } else if (evt.type === 'narrative_end') {
+          // Same handoff as a turn: once the opening's prose is in (thinking-dots gone), the
+          // bottom bar covers the wait for the first choices.
+          if (streamEl) showOptionsLoaderSoon();
         } else if (evt.type === 'done') {
           openingOutput    = evt.output;
           openingNextState = evt.nextState;
@@ -3232,7 +3256,7 @@ async function startGame(roleId, narrativeStyle, briefingContext = {}) {
     // player loses nothing but a click, and the next /start seeds a session both sides share.
     warmStart = null;
     loadingEl.remove();
-    streamOptionsDots.classList.add('hidden');
+    hideOptionsLoader();
     // Submission stays disabled: there is no opened scenario to submit a turn against, and the
     // retry button is the only action that can make progress from here.
     submitBtn.disabled = true;
@@ -3257,7 +3281,7 @@ async function startGame(roleId, narrativeStyle, briefingContext = {}) {
   renderOutput(openingOutput);
   updateCandleIndicator(gameState.remainingMinutes, scenario?.sessionTargetMinutes || 15);
 
-  streamOptionsDots.classList.add('hidden');
+  hideOptionsLoader();
   choicesAreaWrapEl.classList.remove('hidden');
   choicesAreaWrapEl.style.opacity = '0';
   void choicesAreaWrapEl.offsetHeight;
@@ -3298,7 +3322,7 @@ function restartGame() {
   choicesAreaWrapEl.classList.remove('hidden');
   choicesAreaWrapEl.style.opacity = '';
   choicesAreaWrapEl.style.transition = '';
-  streamOptionsDots.classList.add('hidden');
+  hideOptionsLoader();
   submitBtn.disabled = false;
   inputEl.disabled = false;   // teardownTurnControls() disables it; nothing else re-enables it
   // Clear before flipping closingShown — otherwise a stale expiry backstop from the

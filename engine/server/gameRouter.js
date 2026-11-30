@@ -1417,6 +1417,9 @@ Do not open with the historical context. Open inside the character's body. Let t
       const { text, stopReason: openingStopReason, usage: openingUsage } = await collectAnthropicStream(
         resp,
         chunk => sendSse(res, { type: 'chunk', text: chunk }),
+        // The opening's prose is in; its choices are still generating. The client hands its
+        // loader to the bottom bar on this, exactly as it does for a turn.
+        { onNarrativeEnd: () => sendSse(res, { type: 'narrative_end' }) },
       );
       logCacheUsage('opening', openingUsage, `scenario=${scenarioId} arc=opening`);
       reportUsage(MODEL, openingUsage);
