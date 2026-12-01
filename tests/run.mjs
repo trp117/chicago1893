@@ -55,6 +55,7 @@ const SUITE = [
   ['presence: who is in the scene now',      'presence.test.mjs'],
   ['speaker names: never an id as a name',   'speaker-names.test.mjs'],
   ['player voice: own character never an NPC', 'player-voice.test.mjs'],
+  ['avoid terms: per-scenario "never use" block', 'avoid-terms.test.mjs'],
   ['turn finish: streamed card reused (jsdom)', 'stream-finish.test.mjs'],
   ['turn loader: one at a time, no gap (jsdom)', 'turn-loader-handoff.test.mjs'],
   ['silent-npc: dialogue in any quote style', 'silent-npc-quotes.test.mjs'],

@@ -333,7 +333,32 @@ export function buildNarrativeStyleRules(scenario = {}) {
     }
   }
 
+  const avoidBlock = buildAvoidTermsBlock(scenario);
+  if (avoidBlock) rules += '\n\n' + avoidBlock;
+
   return rules;
+}
+
+// WORDS THIS WORLD NEVER USES — scenario.avoid_terms: [{ term, use_instead: [..], reason }].
+// Per scenario, not global: a word wrong in one setting is right in another ("cordite" is the
+// British propellant — wrong for American, French and German guns at Cantigny, right for a
+// British battery). Covers everything generated under the turn system prompt: opening,
+// every turn, choices, closing prose. '' when the scenario has none, so the prompt is
+// byte-identical for every other scenario. Exported for the test.
+export function buildAvoidTermsBlock(scenario = {}) {
+  const items = (Array.isArray(scenario?.avoid_terms) ? scenario.avoid_terms : [])
+    .filter(a => typeof a?.term === 'string' && a.term.trim());
+  if (!items.length) return '';
+  const lines = ['## WORDS THIS WORLD NEVER USES — NOT IN NARRATIVE, DIALOGUE, SENSORY DETAIL, OR CHOICES:', ''];
+  for (const a of items) {
+    const instead = (Array.isArray(a.use_instead) ? a.use_instead : [])
+      .filter(s => typeof s === 'string' && s.trim()).map(s => `"${s.trim()}"`);
+    lines.push(`- Never "${a.term.trim()}" (or any form of it).`
+      + (a.reason ? ` ${String(a.reason).trim()}` : '')
+      + (instead.length ? ` Use instead: ${instead.join(', ')}.` : ''));
+  }
+  lines.push('', 'This holds even if the word appears earlier in this conversation or in the scene text you were given — do not echo it.');
+  return lines.join('\n');
 }
 
 function buildPeriodVocabularyBlock(scenario) {
