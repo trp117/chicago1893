@@ -16,12 +16,41 @@ export function characterLabel(id, characters = []) {
   return name || UNKNOWN_SPEAKER;
 }
 
+// PLAYER VOICE GUARD — the player's own character is never voiced as an NPC.
+//
+// Every input-side filter keeps state.playerCharacterId (role.character_id) out of the NPC set,
+// but the model can still emit an npcMoment keyed to the player's character (playing Ely, a line
+// with npc: "col_hanson_ely"). Labelled from the roster it would read "Colonel Hanson E. Ely: …"
+// in the history replayed to the model — the player's character as someone else in the room.
+//
+// The line is the player's, so it is RELABELLED, not dropped: npc cleared (nothing downstream
+// treats it as an NPC — trust voice, targetNpc, retries, the met list), speaker PLAYER_SPEAKER,
+// text untouched, player_voiced: true for the record. The narrative is not touched: the client
+// renders only output.narrative, so folding the line into it would print it twice. Keyed off the
+// id only, like every other player-identity filter — never the name. No-op when
+// playerCharacterId is null (fictional/composite roles). Idempotent. Returns the number relabelled.
+export const PLAYER_SPEAKER = 'You';
+
+export function relabelPlayerVoice(output, playerCharacterId) {
+  if (!playerCharacterId || !Array.isArray(output?.npcMoments)) return 0;
+  let n = 0;
+  output.npcMoments = output.npcMoments.map(m => {
+    if (!m || typeof m !== 'object' || m.npc !== playerCharacterId) return m;
+    n++;
+    return { ...m, npc: null, speaker: PLAYER_SPEAKER, player_voiced: true };
+  });
+  if (n) console.warn(`[PLAYER-VOICE] ${n} npcMoment(s) keyed to the player's character (${playerCharacterId}) — relabelled "${PLAYER_SPEAKER}"`);
+  return n;
+}
+
 // Stamp each npcMoment with its resolved `speaker`, so the client labels history and display
-// from the roster. `npc` stays as the internal key. Mutates and returns output.
-export function attachSpeakerNames(output, characters = []) {
+// from the roster. `npc` stays as the internal key. With playerCharacterId, the player voice
+// guard runs first and its lines keep PLAYER_SPEAKER. Mutates and returns output.
+export function attachSpeakerNames(output, characters = [], { playerCharacterId = null } = {}) {
+  relabelPlayerVoice(output, playerCharacterId);
   if (Array.isArray(output?.npcMoments)) {
     output.npcMoments = output.npcMoments.map(m =>
-      m && typeof m === 'object' ? { ...m, speaker: characterLabel(m.npc, characters) } : m);
+      m && typeof m === 'object' && !m.player_voiced ? { ...m, speaker: characterLabel(m.npc, characters) } : m);
   }
   return output;
 }

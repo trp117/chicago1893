@@ -38,7 +38,7 @@ import { forkDiagTurnLine, forkDiagSummaryLines, stripForkDiagnostics, forkDiagA
 import { grantGrace, closeGraceTurn, graceDiagLine } from '../services/SessionTermination.js';
 import { looksLikeJsonReply, salvageNarrative, unnestNarrative } from '../services/NarrativeSalvage.js';
 import { stripUnverifiedDeep, stripUnverifiedFromJson, withUnverifiedStripped } from '../services/UnverifiedTag.js';
-import { characterLabel, attachSpeakerNames, relabelHistory } from '../services/SpeakerNames.js';
+import { characterLabel, attachSpeakerNames, relabelHistory, relabelPlayerVoice } from '../services/SpeakerNames.js';
 import { buildSystemPrompt as buildSystemPromptFromData } from '../promptBuilder.js';
 import { SchemaValidator } from '../services/SchemaValidator.js';
 import { consolidateBibliography } from '../services/Bibliography.js';
@@ -347,8 +347,8 @@ export async function collectAnthropicStream(fetchResponse, onChunk, { onSensory
 
 // What a demo transcript keeps of one model response: the prose the player read and the
 // choices they were offered, speakers by roster name (never an id).
-function demoResponseSnapshot(output, characters) {
-  const named = attachSpeakerNames(output, characters);
+function demoResponseSnapshot(output, characters, playerCharacterId = null) {
+  const named = attachSpeakerNames(output, characters, { playerCharacterId });
   return {
     sensory_opening: named?.sensory_opening ?? null,
     narrative:       named?.narrative ?? null,
@@ -1630,13 +1630,13 @@ Do not open with the historical context. Open inside the character's body. Let t
         .catch(e => console.error('[TRANSCRIPT-START ERROR]', e.message));
 
       if (demo) res.locals.demoOpeningDelivered = true;   // DEMO_MODE: the daily slot stays spent
-      sendSse(res, { type: 'done', output: attachSpeakerNames(output, characters), nextState, sessionId });
+      sendSse(res, { type: 'done', output: attachSpeakerNames(output, characters, { playerCharacterId: nextState.playerCharacterId }), nextState, sessionId });
       res.end();
       if (demo && sessionId) demo.write('start', () => demo.store.startTranscript({
         session_id:  sessionId,
         scenario_id: scenarioId,
         role_id:     roleId,
-        opening:     { at: new Date().toISOString(), ...demoResponseSnapshot(output, characters), location: nextState.location ?? null },
+        opening:     { at: new Date().toISOString(), ...demoResponseSnapshot(output, characters, nextState.playerCharacterId), location: nextState.location ?? null },
       }));
       return;
     } catch (error) {
@@ -2025,11 +2025,18 @@ Do not open with the historical context. Open inside the character's body. Let t
       };
       salvageNested('parse');
 
+      // Player voice guard (SpeakerNames.relabelPlayerVoice): a line the model keyed to the
+      // player's own character is relabelled here, before the retries read npcMoments — so the
+      // silent-NPC retry can never ask the model to give the player's character a line as an NPC.
+      // Re-applied at 'done' (attachSpeakerNames), which also covers the retries below.
+      relabelPlayerVoice(output, state?.playerCharacterId);
+
       // Retry: silent NPC
-      const npcPresent = Array.isArray(output.npcMoments) && output.npcMoments.length > 0;
+      const firstNpcMoment = (Array.isArray(output.npcMoments) ? output.npcMoments : []).find(m => !m?.player_voiced);
+      const npcPresent = !!firstNpcMoment;
       if (npcPresent && !hasSpeech(output.narrative)) {
         traceTags.push('has-retry', 'silent-npc');
-        const npcName = characterLabel(output.npcMoments[0]?.npc, characters);
+        const npcName = characterLabel(firstNpcMoment.npc, characters);
         console.log(`[RETRY] silent-npc — ${npcName}`);
         const retryMessages = [
           ...baseMessages,
@@ -2405,7 +2412,7 @@ Do not open with the historical context. Open inside the character's body. Let t
       scoreTrace(traceTags.length ? 0 : 1, traceTags.length ? traceTags.join(', ') : undefined);
 
       res.locals.turnDelivered = true;   // read only by coldOpenFirstTurn (cold-open demos)
-      sendSse(res, { type: 'done', output: attachSpeakerNames(output, characters), nextState, mockMode: false });
+      sendSse(res, { type: 'done', output: attachSpeakerNames(output, characters, { playerCharacterId: nextState.playerCharacterId }), nextState, mockMode: false });
       res.end();
       if (demo && sessionId) {
         const isEnding = !!output.endState?.isEnding;
@@ -2416,7 +2423,7 @@ Do not open with the historical context. Open inside the character's body. Let t
           // The client sends player_action only for typed input, never for a choice button.
           free_form:          typeof req.body.player_action === 'string',
           defining_choice_id: req.body.definingChoiceId ?? null,
-          response:           demoResponseSnapshot(output, characters),
+          response:           demoResponseSnapshot(output, characters, nextState.playerCharacterId),
           location:           nextState.location ?? null,
           remaining_minutes:  nextState.remainingMinutes ?? null,
           is_ending:          isEnding,

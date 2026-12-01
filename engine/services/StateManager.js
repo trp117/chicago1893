@@ -454,8 +454,9 @@ export function mergeState(currentState, modelOutput, scenario, clues, playerInp
   }
 
   if (Array.isArray(modelOutput.npcMoments) && modelOutput.npcMoments.length > 0) {
+    // The player's own character is never the NPC being addressed (player voice guard).
     const last = modelOutput.npcMoments[modelOutput.npcMoments.length - 1];
-    if (last?.npc) next.targetNpc = last.npc;
+    if (last?.npc && last.npc !== next.playerCharacterId) next.targetNpc = last.npc;
     next.introducedNpcs = next.introducedNpcs || [];
     for (const m of modelOutput.npcMoments) {
       if (!m?.npc) continue;
