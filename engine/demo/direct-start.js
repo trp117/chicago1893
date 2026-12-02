@@ -24,7 +24,8 @@
 //      when this script's entry or picker is up — or at once if this script bails, so the
 //      page's own entry shows as before.
 //   6. The role picker carries the scenario's full historical introduction as a collapsed
-//      expander (the page's own buildIntroPanelEl) above the role choices.
+//      expander (the page's own buildIntroPanelEl) above the role choices. With no ?roleId= the
+//      picker is the entry for every scenario here, one playable role included ("Your role").
 // Hooks are pinned by tests/reading-layout.test.mjs.
 (function () {
   'use strict';
@@ -88,14 +89,15 @@
   }
 
   // ── Role selection ────────────────────────────────────────────────────────
-  // A card link carries no roleId (/game?scenarioId=X). With more than one playable role the
-  // visitor picks first: the reading column shows the roles, and a pick goes to that role's
-  // entry through roleHref — the same way "change role" does, so a role with a ready cold open
-  // still gets it. One role, or a valid ?roleId=: straight to the entry, as before. Nothing
-  // here calls /start.
+  // A card link carries no roleId (/game?scenarioId=X): the visitor picks first — even with ONE
+  // playable role, so every non-cold-open entry starts on the same screen, with the history
+  // expander in the main column (the rail's "The history" is gone on narrow screens). The reading
+  // column shows the roles, and a pick goes to that role's entry through roleHref — the same way
+  // "change role" does, so a role with a ready cold open still gets it. A valid ?roleId=:
+  // straight to the entry, as before. Nothing here calls /start.
   function needsRolePick() {
     var list = roles();
-    return list.length > 1 && !list.some(function (r) { return r.id === roleId; });
+    return list.length > 0 && !list.some(function (r) { return r.id === roleId; });
   }
   // The full historical introduction, collapsed — the same expander prod's role screen offers
   // ("Read the full historical introduction"), built by the page's own buildIntroPanelEl. Optional:
@@ -117,7 +119,8 @@
     if (scenario.title) block.appendChild(el('p', 'ds-p ds-bridge', scenario.title));
     var history = historyPanel();
     if (history) block.appendChild(history);
-    block.appendChild(el('h2', 'ds-role', 'Choose your role'));
+    // One role: nothing to choose between — "Your role" over the single card.
+    block.appendChild(el('h2', 'ds-role', roles().length > 1 ? 'Choose your role' : 'Your role'));
     var list = el('ul', 'ds-roles');
     roles().forEach(function (r) {
       var li = el('li');

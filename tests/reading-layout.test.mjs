@@ -567,8 +567,41 @@ try {
     const ONE = await openPage(dsNav, BASE, { path: `/game?scenarioId=${SCENARIO_ID}` });
     await until(() => ONE.win.eval('typeof scenario !== "undefined" && !!scenario && !!document.querySelector(".ds-select")'), 6000);
     ONE.win.eval('scenario.playerRoleOptions = scenario.playerRoleOptions.slice(0, 1); renderStreamlinedScreen1();');
-    check('PICKER: ONE playable role, no roleId → straight to its entry (no picker)', !!ONE.doc.querySelector('.ds-entry .ds-begin') && !ONE.doc.querySelector('.ds-select') && ONE.win.eval('currentRoleId') === FIRST[0].id);
+    // ONE playable role (e.g. Holding the Line: Ely) still opens on the picker — the history expander
+    // lives there, in the main column — with a heading that fits a single option.
+    {
+      const oneBtns = [...ONE.doc.querySelectorAll('.ds-select .ds-roles button')];
+      check('PICKER: ONE playable role, no roleId → still the picker (no entry, no Begin, no /start)', !!ONE.doc.querySelector('.ds-select') && !ONE.doc.querySelector('.ds-entry') && !ONE.doc.querySelector('.ds-begin')
+        && !ONE.log.urls.some(u => /\/start|\/turn/.test(u)));
+      check('PICKER (one role): heading "Your role", not "Choose your role"; one role card', ONE.doc.querySelector('.ds-select .ds-role')?.textContent === 'Your role'
+        && oneBtns.length === 1 && oneBtns[0].getAttribute('data-role') === FIRST[0].id);
+      check('PICKER (one role): the history expander is above the card', !!ONE.doc.querySelector('.ds-select .ds-history .intro-panel-toggle')
+        && [...ONE.doc.querySelector('.ds-select').children].indexOf(ONE.doc.querySelector('.ds-select .ds-history')) < [...ONE.doc.querySelector('.ds-select').children].indexOf(ONE.doc.querySelector('.ds-select .ds-roles')));
+      oneBtns[0].click();
+      check('PICKER (one role): selecting the role → its entry URL (/game?…&roleId=<role>)', ONE.win.__nav.href === `/game?scenarioId=${SCENARIO_ID}&roleId=${FIRST[0].id}`, ONE.win.__nav.href);
+    }
     ONE.win.close();
+    const ONEC = await openPage(dsNavCold, BASE, { path: `/game?scenarioId=${SCENARIO_ID}` });
+    await until(() => ONEC.win.eval('typeof scenario !== "undefined" && !!scenario && !!document.querySelector(".ds-select")'), 6000);
+    ONEC.win.eval('scenario.playerRoleOptions = scenario.playerRoleOptions.slice(0, 1); renderStreamlinedScreen1();');
+    ONEC.doc.querySelector('.ds-select .ds-roles button').click();
+    check('PICKER (one role, cold open on): selecting it → /?scenarioId=…&roleId=<role> (/ routes to its cold open if ready, else the entry)', ONEC.win.__nav.href === `/?scenarioId=${SCENARIO_ID}&roleId=${FIRST[0].id}`, ONEC.win.__nav.href);
+    ONEC.win.close();
+    // NARROW (phone): no rail, so no rail "The history" — the picker's expander must be in the column and usable.
+    const NP = await openPage(dsNav, BASE, { wide: false, path: `/game?scenarioId=${SCENARIO_ID}` });
+    await until(() => NP.win.eval('typeof scenario !== "undefined" && !!scenario && !!document.querySelector(".ds-select")'), 6000);
+    NP.win.eval('scenario.playerRoleOptions = scenario.playerRoleOptions.slice(0, 1); renderStreamlinedScreen1();');
+    {
+      const hist = NP.doc.querySelector('.ds-select .ds-history');
+      const tg = hist?.querySelector('.intro-panel-toggle');
+      const visible = n => { for (let x = n; x && x.nodeType === 1; x = x.parentElement) if (NP.win.getComputedStyle(x).getPropertyValue('display') === 'none' || NP.win.getComputedStyle(x).getPropertyValue('visibility') === 'hidden') return false; return !!n; };
+      check('NARROW picker (one role): no html.rl-wide, rail hidden, picker in the column (#story)', !NP.doc.documentElement.classList.contains('rl-wide')
+        && cs(NP.win, '.rl-rail')?.getPropertyValue('display') !== 'block' && NP.doc.querySelector('.ds-select')?.parentElement?.id === 'story');
+      check('NARROW picker: the history expander and the role card are displayed (no ancestor display:none / visibility:hidden)', visible(tg) && visible(NP.doc.querySelector('.ds-select .ds-roles button')));
+      tg?.click();
+      check('NARROW picker: tapping it opens the history text', hist?.querySelector('.intro-panel-content')?.hidden === false && visible(hist.querySelector('.intro-panel-text')));
+    }
+    NP.win.close();
 
     // ── With DEMO_COLD_OPEN on, the panel routes through / (which picks cold open vs direct start).
     const DC = await openPage(dsNavCold, BASE, { path: `/game?scenarioId=${SCENARIO_ID}&roleId=${FIRST[0].id}` });
