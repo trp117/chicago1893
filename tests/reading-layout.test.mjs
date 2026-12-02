@@ -219,7 +219,7 @@ try {
   const routerCfg = { anthropicApiKey: 'rl-test', demoMode: true, demoScenarios: [SCENARIO_ID], demoStore: createMemoryDemoStore(), demoLimits: { dailyStartsPerIp: 50, globalPerMin: 1000, ipPerMin: 1000 } };
   const BASE = await listen(express().use(express.json({ limit: '10mb' })).use('/game/api', createGameRouter(repos, routerCfg)));
   const gameHtml = servedGame(PAGE);
-  const B = await openPage(gameHtml, BASE, { path: `/game?scenarioId=${SCENARIO_ID}` });
+  const B = await openPage(gameHtml, BASE, { path: `/game?scenarioId=${SCENARIO_ID}&roleId=${ROLE_ID}` });
   const { win, doc } = B;
   await until(() => win.eval('typeof scenario !== "undefined" && !!scenario'), 6000);
   model.story = 0;
@@ -332,7 +332,7 @@ try {
   win.close();
 
   // Narrow: one full-width column, no rail, orientation in the top bar.
-  const N = await openPage(gameHtml, BASE, { wide: false, path: `/game?scenarioId=${SCENARIO_ID}` });
+  const N = await openPage(gameHtml, BASE, { wide: false, path: `/game?scenarioId=${SCENARIO_ID}&roleId=${ROLE_ID}` });
   await until(() => N.doc.querySelector('.ds-entry'), 6000);
   check('narrow, before Begin: no rail, so the entry carries an inline "Change role"', cs(N.win, '.rl-rail').getPropertyValue('display') === 'none' && cs(N.win, '.ds-entry .ds-change').getPropertyValue('display') !== 'none');
   reply = OPENING;
@@ -431,14 +431,14 @@ try {
     const slotCfg = { anthropicApiKey: 'rl-test', demoMode: true, demoScenarios: [SCENARIO_ID], demoStore: createMemoryDemoStore(), demoLimits: { dailyStartsPerIp: 2, globalPerMin: 1000, ipPerMin: 1000 } };
     const SLOT = await listen(express().use(express.json({ limit: '10mb' })).use('/game/api', createGameRouter(repos, slotCfg)));
     model.story = 0;
-    const L1 = await openPage(dsNav, SLOT, { path: `/game?scenarioId=${SCENARIO_ID}` });
+    const L1 = await openPage(dsNav, SLOT, { path: `/game?scenarioId=${SCENARIO_ID}&roleId=${FIRST[0].id}` });
     await until(() => L1.doc.querySelector('.ds-entry'), 6000);
     await tick(300);
     const L1urls = L1.log.urls.slice();
     L1.win.close();
     // The reload. Math.random pinned from the start, like the native flow above: the entry picks
     // its hook as it renders, so the /start parity check below compares hook 0 with hook 0.
-    const E = await openPage(dsNav, SLOT, { path: `/game?scenarioId=${SCENARIO_ID}`, pinRandom: true });
+    const E = await openPage(dsNav, SLOT, { path: `/game?scenarioId=${SCENARIO_ID}&roleId=${FIRST[0].id}`, pinRandom: true });
     const { win: ew, doc: ed } = E;
     await until(() => ed.querySelector('.ds-entry'), 6000);
     await tick(300);
@@ -452,7 +452,7 @@ try {
       && ed.getElementById('intro-overlay').classList.contains('hidden') && cs(ew, '#intro-overlay').getPropertyValue('display') === 'none');
     const entry = ed.querySelector('.ds-entry');
     check('entry: in the reading column (#story inside .main-column)', entry?.parentElement?.id === 'story' && !!entry.closest('.main-column') && cs(ew, '.main-column').getPropertyValue('max-width') === '720px');
-    check(`entry: defaults to the FIRST role in playerRoleOptions (${FIRST[0].id})`, ew.eval('currentRoleId') === FIRST[0].id);
+    check(`entry: ?roleId=${FIRST[0].id} → that role`, ew.eval('currentRoleId') === FIRST[0].id);
     check('PARITY: the entry\'s heading = native Screen 2\'s title', ed.querySelector('.ds-role')?.textContent === nativeTitle && !!nativeTitle, `${ed.querySelector('.ds-role')?.textContent} | ${nativeTitle}`);
     const dsParas = [...ed.querySelectorAll('.ds-entry .ds-p')].map(p => p.textContent);
     check(`PARITY: the entry's paragraphs = native Screen 2's (${nativeParas.length}: bridge → context → entry)`, nativeParas.length > 0 && JSON.stringify(dsParas) === JSON.stringify(nativeParas), `\n        ds     ${JSON.stringify(dsParas)}\n        native ${JSON.stringify(nativeParas)}`);
@@ -511,12 +511,41 @@ try {
     check('?roleId=<second role> → the entry for that role', RQ.win.eval('currentRoleId') === SECOND.id && RQ.doc.querySelector('.ds-role')?.textContent === RQ.win.eval('buildCharacterHeader')(SECOND));
     RQ.win.close();
     const RU = await openPage(dsNav, BASE, { path: `/game?scenarioId=${SCENARIO_ID}&roleId=no_such_role` });
-    await until(() => RU.doc.querySelector('.ds-entry'), 6000);
-    check('?roleId=<unknown> → the first role', RU.win.eval('currentRoleId') === FIRST[0].id);
+    await until(() => RU.doc.querySelector('.ds-select'), 6000);
+    check('?roleId=<unknown>, several roles → the role picker, not a guessed role', !!RU.doc.querySelector('.ds-select') && !RU.doc.querySelector('.ds-begin'));
     RU.win.close();
 
+    // ── ROLE PICKER: a card link (no roleId) to a multi-role scenario picks a role BEFORE any entry.
+    model.story = 0;
+    const PK = await openPage(dsNav, BASE, { path: `/game?scenarioId=${SCENARIO_ID}` });
+    await until(() => PK.doc.querySelector('.ds-select'), 6000);
+    await tick(300);
+    const pkRoot = PK.doc.documentElement;
+    const pkBtns = [...PK.doc.querySelectorAll('.ds-select .ds-roles button')];
+    check(`PICKER: no roleId, ${FIRST.length} roles → "Choose your role" in the column, every role in playerRoleOptions order`,
+      PK.doc.querySelector('.ds-select .ds-role')?.textContent === 'Choose your role' && PK.doc.querySelector('.ds-select')?.parentElement?.id === 'story'
+      && JSON.stringify(pkBtns.map(b => b.getAttribute('data-role'))) === JSON.stringify(FIRST.map(r => r.id)));
+    check('PICKER: names + descriptions from the roles', pkBtns[0]?.querySelector('.ds-role-name')?.textContent === PK.win.eval('getCardDisplayName')(FIRST[0]));
+    check('PICKER: no entry, no Begin, no /start, no model call; bar hidden; no native overlay', !PK.doc.querySelector('.ds-entry') && !PK.doc.querySelector('.ds-begin')
+      && !PK.log.urls.some(u => /\/start|\/turn/.test(u)) && model.story === 0 && cs(PK.win, '.bottom-bar').getPropertyValue('display') === 'none'
+      && PK.doc.getElementById('role-overlay').classList.contains('hidden') && PK.doc.getElementById('intro-overlay').classList.contains('hidden'));
+    check('PICKER: the rail offers no "change role" (nothing chosen yet)', !PK.doc.querySelector('.rl-rail .rl-change') && PK.win.__directStart.canChangeRole() === false);
+    pkBtns[1].click();
+    check('PICKER (no cold open): a pick → /game?scenarioId=…&roleId=<picked>', PK.win.__nav.href === `/game?scenarioId=${SCENARIO_ID}&roleId=${FIRST[1].id}`, PK.win.__nav.href);
+    PK.win.close();
+    const PC = await openPage(dsNavCold, BASE, { path: `/game?scenarioId=${SCENARIO_ID}` });
+    await until(() => PC.doc.querySelector('.ds-select'), 6000);
+    PC.doc.querySelectorAll('.ds-select .ds-roles button')[2].click();
+    check('PICKER (cold open on): a pick → /?scenarioId=…&roleId=<picked> (/ decides cold open vs entry)', PC.win.__nav.href === `/?scenarioId=${SCENARIO_ID}&roleId=${FIRST[2].id}`, PC.win.__nav.href);
+    PC.win.close();
+    const ONE = await openPage(dsNav, BASE, { path: `/game?scenarioId=${SCENARIO_ID}` });
+    await until(() => ONE.win.eval('typeof scenario !== "undefined" && !!scenario && !!document.querySelector(".ds-select")'), 6000);
+    ONE.win.eval('scenario.playerRoleOptions = scenario.playerRoleOptions.slice(0, 1); renderStreamlinedScreen1();');
+    check('PICKER: ONE playable role, no roleId → straight to its entry (no picker)', !!ONE.doc.querySelector('.ds-entry .ds-begin') && !ONE.doc.querySelector('.ds-select') && ONE.win.eval('currentRoleId') === FIRST[0].id);
+    ONE.win.close();
+
     // ── With DEMO_COLD_OPEN on, the panel routes through / (which picks cold open vs direct start).
-    const DC = await openPage(dsNavCold, BASE, { path: `/game?scenarioId=${SCENARIO_ID}` });
+    const DC = await openPage(dsNavCold, BASE, { path: `/game?scenarioId=${SCENARIO_ID}&roleId=${FIRST[0].id}` });
     await until(() => DC.doc.querySelector('.ds-entry'), 6000);
     DC.doc.querySelector('.rl-rail .rl-change').click();
     DC.doc.querySelector(`.ds-panel .ds-roles button[data-role="${SECOND.id}"]`).click();

@@ -25,7 +25,7 @@ import { SupabaseSessionStore } from '../../lib/SupabaseSessionStore.js';
 import { CLOSURE_BEATS_ENABLED, DEFINING_MOMENT_ENABLED } from '../services/PromptComposer.js';
 import { getScenarioVersions, restoreScenarioVersion } from '../../lib/scenarioStore.js';
 import { requireAdminAuth } from '../../lib/adminAuth.js';
-import { makeIsAllowedScenario, demoPageGuard, readDemoBranding, readDemoVisibleRoles } from './demoMode.js';
+import { makeIsAllowedScenario, makeIsVisibleRole, demoPageGuard, readDemoBranding, readDemoVisibleRoles } from './demoMode.js';
 import { createSupabaseDemoStore, readDemoBudgetId } from './demoStore.js';
 import { readDemoLimitConfig } from './demoLimits.js';
 import { readColdOpenConfig, createColdOpenStore, createColdOpenRuntime, supabaseColdOpenRows, fileColdOpenRows } from './coldOpen.js';
@@ -60,6 +60,9 @@ if (DEMO_MODE && !DEMO_SCENARIOS.length) console.warn('[DEMO] DEMO_MODE is on bu
 // DEMO_VISIBLE_ROLES (demoMode.js) — read only in demo mode; unset or empty = every role.
 const DEMO_VISIBLE_ROLES = DEMO_MODE ? readDemoVisibleRoles(process.env) : {};
 const HAS_VISIBLE_ROLES  = Object.keys(DEMO_VISIBLE_ROLES).length > 0;
+// The landing's own lists (/api/categories, /api/stories) follow it too: a tile names and counts
+// only the roles a visitor can play. Always true with the flag off, so prod lists are unchanged.
+const isVisibleRole = makeIsVisibleRole({ demoMode: DEMO_MODE, visibleRoles: DEMO_VISIBLE_ROLES });
 if (HAS_VISIBLE_ROLES) console.log(`[DEMO] visible roles ${Object.entries(DEMO_VISIBLE_ROLES).map(([s, rs]) => rs.map(r => `${s}/${r}`).join(',')).join(',')} (scenarios not listed: every role)`);
 // Which demo this is: its landing branding and its own spend-counter row. Read only in demo
 // mode; every default is Grey Witness's, so an unset deployment is the Grey Witness demo.
@@ -185,7 +188,7 @@ app.use(['/api/categories', '/api/stories'], stripUnverifiedFromJson);
 
 app.get('/api/categories', async (req, res) => {
   try {
-    const allRoles = repos.scenarios.findPlayerRoles();
+    const allRoles = repos.scenarios.findPlayerRoles().filter(r => isVisibleRole(r.scenarioId, r.id));
     const rolesBy = {};
     allRoles.forEach(r => { rolesBy[r.scenarioId] = (rolesBy[r.scenarioId] || 0) + 1; });
     const scenarios = await repos.scenarios.findAll();
@@ -208,7 +211,7 @@ app.get('/api/categories', async (req, res) => {
 
 app.get('/api/stories', async (req, res) => {
   try {
-    const allRoles = repos.scenarios.findPlayerRoles();
+    const allRoles = repos.scenarios.findPlayerRoles().filter(r => isVisibleRole(r.scenarioId, r.id));
     const rolesBy      = {};
     const roleNamesBy  = {};
     allRoles.forEach(r => {

@@ -74,14 +74,53 @@
   }
 
   // ── Before Begin ──────────────────────────────────────────────────────────
-  function canChangeRole() { return root.classList.contains('ds-pre') && roles().length > 1; }
+  function canChangeRole() { return root.classList.contains('ds-pre') && !root.classList.contains('ds-pick') && roles().length > 1; }
   function endPre() {
     root.classList.remove('ds-pre');
     document.querySelectorAll('.ds-actions').forEach(function (n) { n.remove(); });
     closePanel();
   }
 
+  // ── Role selection ────────────────────────────────────────────────────────
+  // A card link carries no roleId (/game?scenarioId=X). With more than one playable role the
+  // visitor picks first: the reading column shows the roles, and a pick goes to that role's
+  // entry through roleHref — the same way "change role" does, so a role with a ready cold open
+  // still gets it. One role, or a valid ?roleId=: straight to the entry, as before. Nothing
+  // here calls /start.
+  function needsRolePick() {
+    var list = roles();
+    return list.length > 1 && !list.some(function (r) { return r.id === roleId; });
+  }
+  function renderRolePick() {
+    ['role-overlay', 'intro-overlay'].forEach(function (id) { var o = document.getElementById(id); if (o) o.classList.add('hidden'); });
+    root.classList.add('ds-pre', 'ds-pick');
+    document.querySelectorAll('.ds-entry, .ds-select').forEach(function (n) { n.remove(); });
+    var block = el('div', 'feed-entry ds-select');
+    if (scenario.title) block.appendChild(el('p', 'ds-p ds-bridge', scenario.title));
+    block.appendChild(el('h2', 'ds-role', 'Choose your role'));
+    var list = el('ul', 'ds-roles');
+    roles().forEach(function (r) {
+      var li = el('li');
+      var b = el('button');
+      b.type = 'button';
+      b.setAttribute('data-role', r.id);
+      b.appendChild(el('span', 'ds-role-name', getCardDisplayName(r)));
+      if (r.description) b.appendChild(el('span', 'ds-role-desc', r.description));
+      b.addEventListener('click', function () { location.href = roleHref(r.id); });
+      li.appendChild(b);
+      list.appendChild(li);
+    });
+    block.appendChild(list);
+    feedAppend(block);
+    storyEl.scrollTop = 0;
+    if (window.__readingLayout) window.__readingLayout.update();
+    var first = list.querySelector('button');
+    if (first) first.focus({ preventScroll: true });
+  }
+
   renderStreamlinedScreen1 = function () {      // eslint-disable-line no-global-assign
+    if (needsRolePick()) return renderRolePick();
+    root.classList.remove('ds-pick');
     var role = resolveRole();
     if (!role) return;
     roleId = role.id;
@@ -96,7 +135,7 @@
     updateLocationDisplay(gameState.location);
     root.classList.add('ds-pre');
 
-    document.querySelectorAll('.ds-entry').forEach(function (n) { n.remove(); });
+    document.querySelectorAll('.ds-entry, .ds-select').forEach(function (n) { n.remove(); });
     var block = el('div', 'feed-entry ds-entry');
     block.appendChild(el('h2', 'ds-role', buildCharacterHeader(role)));
     entryTexts(role).forEach(function (t) { block.appendChild(el('p', 'ds-p ' + t.cls, t.text)); });

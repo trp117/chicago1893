@@ -314,6 +314,7 @@ try {
     DEMO_SITE_NAME: 'Project Limen', DEMO_SITE_URL: 'https://projectlimen.com',
     DEMO_SITE_TAGLINE: 'Cross the threshold of a turning point in history.',
     DEMO_OG_IMAGE_FILE: 'projectlimen-og.png', DEMO_BUDGET_ID: 'limen',
+    DEMO_VISIBLE_ROLES: 'ignatius_loyola_1521/role_inigo',
   });
   servers.push(limen);
   {
@@ -339,6 +340,20 @@ try {
       && og.body.equals(file('engine/demo/projectlimen-og.png')), `${og.status} ${og.type} ${og.body.length}B`);
     const ids = JSON.parse((await lget('/api/stories')).body.toString()).map(s => s.id).sort();
     check("/api/stories is filtered by this demo's DEMO_SCENARIOS", JSON.stringify(ids) === JSON.stringify([...LIMEN_IDS].sort()), ids.join(','));
+    // A tile's "Play as" line follows DEMO_VISIBLE_ROLES: a listed scenario names only its visible
+    // role(s); an unlisted one keeps every role. Role names are read from the restored disk.
+    {
+      const rolesDir = path.join(ROOT, 'engine/data/scenarios/player_roles');
+      const namesOf = sid => fs.readdirSync(rolesDir).filter(f => f.endsWith('.json'))
+        .map(f => { try { return JSON.parse(fs.readFileSync(path.join(rolesDir, f), 'utf8')); } catch { return null; } })
+        .filter(r => r && r.scenarioId === sid);
+      const st = JSON.parse((await lget('/api/stories')).body.toString());
+      const ign = st.find(s => s.id === 'ignatius_loyola_1521'), tl = st.find(s => s.id === 'tolle_lege_milan_386');
+      const inigo = namesOf('ignatius_loyola_1521').find(r => r.id === 'role_inigo');
+      check('/api/stories: a DEMO_VISIBLE_ROLES scenario lists ONLY its visible role on the tile', !!inigo && JSON.stringify(ign?.roles) === JSON.stringify([inigo.name]), JSON.stringify(ign?.roles));
+      check('/api/stories: a scenario not named in DEMO_VISIBLE_ROLES still lists every role', JSON.stringify([...(tl?.roles || [])].sort()) === JSON.stringify(namesOf('tolle_lege_milan_386').map(r => r.name).sort()), JSON.stringify(tl?.roles));
+      check('/api/categories still counts a scenario whose roles are filtered', JSON.parse((await lget('/api/categories')).body.toString()).reduce((n, c) => n + c.count, 0) === LIMEN_IDS.length);
+    }
     check('bootstrap: a scenario outside this whitelist is refused (404)', (await lget('/game/api/bootstrap?scenarioId=steel_curtain_cantigny')).status === 404);
     check('/game still carries the demo injection', (await lget('/game')).body.toString().includes('id="demo-mode"'));
     await new Promise(r => setTimeout(r, 300));

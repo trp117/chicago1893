@@ -6,10 +6,10 @@
 html.rl.ds-pre .bottom-bar { display: none; }
 html.rl.ds-pre #role-overlay, html.rl.ds-pre #intro-overlay { display: none !important; }
 
-html.rl .ds-entry { padding: 8px 0 12px; }
-html.rl .ds-entry .ds-role { margin: 0 0 16px; font-family: Georgia, 'Times New Roman', serif; font-size: 1.3rem; font-weight: normal; line-height: 1.35; color: var(--text, #f0eadc); }
-html.rl .ds-entry .ds-p { margin: 0 0 14px; font-family: Georgia, 'Times New Roman', serif; font-size: 1.02rem; line-height: 1.7; color: var(--text, #f0eadc); }
-html.rl .ds-entry .ds-bridge { font-style: italic; color: var(--muted, #c1b9a6); }
+html.rl .ds-entry, html.rl .ds-select { padding: 8px 0 12px; }
+html.rl .ds-entry .ds-role, html.rl .ds-select .ds-role { margin: 0 0 16px; font-family: Georgia, 'Times New Roman', serif; font-size: 1.3rem; font-weight: normal; line-height: 1.35; color: var(--text, #f0eadc); }
+html.rl .ds-entry .ds-p, html.rl .ds-select .ds-p { margin: 0 0 14px; font-family: Georgia, 'Times New Roman', serif; font-size: 1.02rem; line-height: 1.7; color: var(--text, #f0eadc); }
+html.rl .ds-entry .ds-bridge, html.rl .ds-select .ds-bridge { font-style: italic; color: var(--muted, #c1b9a6); }
 html.rl .ds-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 18px; }
 html.rl .ds-begin {
   padding: 12px 26px; border-radius: 10px; border: 1px solid var(--demo-accent); background: rgba(214, 166, 76, 0.12);
@@ -23,9 +23,18 @@ html.rl .ds-change { background: none; border: 0; padding: 4px 0; font: inherit;
 html.rl .ds-change:hover { color: var(--demo-accent); }
 html.rl.rl-wide .ds-change { display: none; }
 
-/* The role panel (the layout's panel: .rl-panel / .rl-panel-sheet). */
-.ds-panel .ds-roles { list-style: none; margin: 0; padding: 0; }
-.ds-panel .ds-roles li + li { margin-top: 8px; }
+/* The role panel (the layout's panel: .rl-panel / .rl-panel-sheet), and the role-selection
+   screen a multi-role card opens on (.ds-select, in the reading column). */
+.ds-panel .ds-roles, html.rl .ds-select .ds-roles { list-style: none; margin: 0; padding: 0; }
+.ds-panel .ds-roles li + li, html.rl .ds-select .ds-roles li + li { margin-top: 8px; }
+html.rl .ds-select .ds-roles button {
+  display: block; width: 100%; text-align: left; padding: 14px 16px; border-radius: 10px; cursor: pointer;
+  border: 1px solid var(--border, #3a3429); background: rgba(40, 35, 24, 0.55); color: var(--text, #f0eadc); font: inherit;
+}
+html.rl .ds-select .ds-roles button:hover { border-color: var(--demo-accent); }
+html.rl .ds-select .ds-roles button:focus-visible { outline: 2px solid var(--demo-accent); outline-offset: 2px; }
+html.rl .ds-select .ds-role-name { display: block; font-family: Georgia, 'Times New Roman', serif; font-size: 1.05rem; }
+html.rl .ds-select .ds-role-desc { display: block; margin-top: 4px; font-size: 0.85rem; line-height: 1.45; color: var(--muted, #c1b9a6); }
 .ds-panel .ds-roles button {
   display: block; width: 100%; text-align: left; padding: 12px 14px; border-radius: 10px; cursor: pointer;
   border: 1px solid var(--border, #3a3429); background: rgba(40, 35, 24, 0.55); color: var(--text, #f0eadc); font: inherit;
