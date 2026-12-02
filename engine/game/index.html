@@ -229,6 +229,9 @@ li { margin-bottom: 8px; }
 .closing-wait.hidden { display: none; }
 .role-overlay { position: fixed; inset: 0; z-index: 210; background: rgba(8,6,4,0.97); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 24px; overflow-y: auto; }
 .role-overlay.hidden { display: none; }
+/* Until the entry is rendered (after /bootstrap) the overlay covers the page but shows nothing: its
+   static placeholder (title "Investigation", the Focused/Cinematic selector, Enter) never paints. */
+.role-overlay.role-overlay-pending .role-overlay-inner { visibility: hidden; }
 .role-overlay-inner { display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; max-width: 480px; }
 .role-overlay-inner h2 { margin: 0; font-size: 1.8rem; color: var(--accent); letter-spacing: 0.04em; text-align: center; }
 .role-intro { margin: 0; color: var(--muted); font-style: italic; font-size: 0.9rem; text-align: center; }
@@ -803,7 +806,7 @@ li { margin-bottom: 8px; }
   </div>
 </div>
 
-<div id="role-overlay" class="role-overlay" role="dialog" aria-modal="true" aria-label="Begin investigation">
+<div id="role-overlay" class="role-overlay role-overlay-pending" role="dialog" aria-modal="true" aria-label="Begin investigation">
   <div class="role-overlay-inner">
     <!-- redesign-only hero — invisible / zero-height without .redesign on body -->
     <div id="redesign-role-hero" class="redesign-role-hero">
@@ -2321,6 +2324,7 @@ function getCardDisplayName(role) {
 
 function showRoleSelection() {
   const roleOverlay = document.getElementById('role-overlay');
+  roleOverlay.classList.remove('role-overlay-pending');
   const roleCardsEl = document.getElementById('role-cards');
 
   const overlayTitleEl = document.getElementById('overlay-title');
@@ -2760,7 +2764,7 @@ function renderStreamlinedScreen1() {
     roleCardsEl.appendChild(card);
   }
 
-  roleOverlay.classList.remove('hidden');
+  roleOverlay.classList.remove('hidden', 'role-overlay-pending');
 }
 
 function buildCharacterHeader(role) {

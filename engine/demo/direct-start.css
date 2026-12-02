@@ -5,6 +5,10 @@
 /* Before Begin: no choices, no input — the entry's Begin is the only action. */
 html.rl.ds-pre .bottom-bar { display: none; }
 html.rl.ds-pre #role-overlay, html.rl.ds-pre #intro-overlay { display: none !important; }
+/* First paint until the entry is up (html.ds-boot, set by the boot in <head>): the same — so the
+   native role overlay's placeholder never flashes while /bootstrap is in flight. */
+html.rl.ds-boot .bottom-bar { display: none; }
+html.rl.ds-boot #role-overlay, html.rl.ds-boot #intro-overlay { display: none !important; }
 
 html.rl .ds-entry, html.rl .ds-select { padding: 8px 0 12px; }
 html.rl .ds-entry .ds-role, html.rl .ds-select .ds-role { margin: 0 0 16px; font-family: Georgia, 'Times New Roman', serif; font-size: 1.3rem; font-weight: normal; line-height: 1.35; color: var(--text, #f0eadc); }
@@ -43,3 +47,19 @@ html.rl .ds-select .ds-role-desc { display: block; margin-top: 4px; font-size: 0
 .ds-panel .ds-role-name { display: block; font-family: Georgia, 'Times New Roman', serif; font-size: 1rem; }
 .ds-panel .ds-role-tag { margin-left: 8px; font-family: system-ui, sans-serif; font-size: 0.68rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--demo-accent); }
 .ds-panel .ds-role-desc { display: block; margin-top: 4px; font-size: 0.82rem; line-height: 1.45; color: var(--muted, #c1b9a6); }
+
+/* The picker's history expander (.ds-history: the page's buildIntroPanelEl), above the roles. */
+html.rl .ds-select .ds-history { margin: 0 0 22px; }
+html.rl .ds-select .ds-history .intro-panel-toggle {
+  display: block; width: 100%; text-align: left; padding: 12px 16px; border-radius: 10px;
+  border: 1px solid var(--border, #3a3429); background: transparent; color: var(--text, #f0eadc);
+  font-family: Georgia, 'Times New Roman', serif; font-weight: normal; letter-spacing: 0;
+}
+html.rl .ds-select .ds-history .intro-panel-toggle:hover { border-color: var(--demo-accent); background: rgba(214, 166, 76, 0.06); color: var(--text, #f0eadc); }
+html.rl .ds-select .ds-history .intro-panel-toggle:focus-visible { outline: 2px solid var(--demo-accent); outline-offset: 2px; }
+html.rl .ds-select .ds-history .intro-panel-toggle-title { display: flex; align-items: center; gap: 8px; font-size: 1rem; color: var(--demo-accent); }
+html.rl .ds-select .ds-history .intro-panel-toggle-sub { margin-top: 4px; font-family: system-ui, sans-serif; font-size: 0.8rem; line-height: 1.45; color: var(--muted, #c1b9a6); }
+html.rl .ds-select .ds-history .intro-panel-content { margin-top: 12px; padding-top: 12px; border-top: 0.5px solid var(--border, #3a3429); }
+html.rl .ds-select .ds-history .intro-panel-text { font-family: Georgia, 'Times New Roman', serif; font-size: 1rem; line-height: 1.7; margin: 0 0 14px; color: var(--text, #f0eadc); }
+html.rl .ds-select .ds-history .intro-panel-close { font-size: 0.8rem; letter-spacing: 0.06em; color: #a39883; }
+html.rl .ds-select .ds-history .intro-panel-close:hover { color: var(--demo-accent); }

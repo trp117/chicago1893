@@ -413,6 +413,11 @@ try {
     const NV = await openPage(DM.injectDemoIntoGameHtml(PAGE), nativeBase, { path: `/game?scenarioId=${SCENARIO_ID}` });
     await until(() => NV.doc.querySelector('#role-overlay .role-card'), 6000);
     check('native (flag off): the page\'s own entry is the role overlay (Screen 1) — the old format the layout must replace', !NV.doc.getElementById('role-overlay').classList.contains('hidden'));
+    // NO FLASH (both sites): the overlay ships pending — its static placeholder (title "Investigation",
+    // the Focused/Cinematic selector, Enter) is invisible until the entry is rendered from /bootstrap.
+    check('no flash: #role-overlay ships with role-overlay-pending, and pending hides its contents', /<div id="role-overlay" class="role-overlay role-overlay-pending"/.test(PAGE)
+      && /\.role-overlay\.role-overlay-pending \.role-overlay-inner \{ visibility: hidden; \}/.test(PAGE));
+    check('no flash: once Screen 1 is rendered, pending is cleared', !NV.doc.getElementById('role-overlay').classList.contains('role-overlay-pending'));
     NV.win.Math.random = () => 0;
     // The native card unlocks audio (new Audio().play()) first; jsdom has no media playback.
     NV.win.Audio = function () { return { src: '', play: () => Promise.resolve(), pause() {}, duration: NaN }; };
@@ -503,6 +508,9 @@ try {
     await until(() => E.log.starts.length === 3 && E.log.starts[2].json, 6000);
     check('SLOT: a third Begin → 403 daily — so load + reload spent 0 and each Begin exactly 1', E.log.starts[2].status === 403 && E.log.starts[2].json?.demoLimit === 'daily', JSON.stringify(E.log.starts[2]));
     check('Notes never opened by itself (direct start)', !E.log.notesOpened);
+    check('no flash (direct start): the boot sets html.ds-boot, whose CSS keeps both native overlays + the bar from painting', dsNav.includes("document.documentElement.classList.add('ds-boot')")
+      && /html\.rl\.ds-boot #role-overlay, html\.rl\.ds-boot #intro-overlay \{ display: none !important; \}/.test(DS_FILES.css) && /html\.rl\.ds-boot \.bottom-bar \{ display: none; \}/.test(DS_FILES.css));
+    check('no flash (direct start): ds-boot is cleared once the entry is up', !root.classList.contains('ds-boot'));
     ew.close();
 
     // ── ?roleId=: a known role is used; an unknown one falls back to the first.
@@ -529,6 +537,24 @@ try {
     check('PICKER: no entry, no Begin, no /start, no model call; bar hidden; no native overlay', !PK.doc.querySelector('.ds-entry') && !PK.doc.querySelector('.ds-begin')
       && !PK.log.urls.some(u => /\/start|\/turn/.test(u)) && model.story === 0 && cs(PK.win, '.bottom-bar').getPropertyValue('display') === 'none'
       && PK.doc.getElementById('role-overlay').classList.contains('hidden') && PK.doc.getElementById('intro-overlay').classList.contains('hidden'));
+    check('PICKER: ds-boot cleared once the picker is up', !pkRoot.classList.contains('ds-boot'));
+    {
+      const hist = PK.doc.querySelector('.ds-select .ds-history');
+      const kids = [...PK.doc.querySelector('.ds-select').children];
+      const sections = PK.win.eval('scenario.introduction && scenario.introduction.sections') || [];
+      const want = ['world', 'stakes', 'scene'].map(t => sections.find(x => x.type === t)?.text || '').filter(Boolean);
+      const toggle = hist?.querySelector('.intro-panel-toggle');
+      const body = hist?.querySelector('.intro-panel-content');
+      check('PICKER: the full historical introduction is an expander ABOVE the role choices', !!hist && kids.indexOf(hist) >= 0 && kids.indexOf(hist) < kids.indexOf(PK.doc.querySelector('.ds-select .ds-roles'))
+        && /Read the full historical introduction/.test(toggle?.textContent || ''));
+      check('PICKER: the expander starts collapsed', body?.hidden === true && toggle?.getAttribute('aria-expanded') === 'false');
+      check(`PICKER: the expander holds the scenario's intro sections (${want.length})`, want.length > 0
+        && JSON.stringify([...hist.querySelectorAll('.intro-panel-text')].map(n => n.textContent)) === JSON.stringify(want));
+      toggle?.click();
+      check('PICKER: tapping it opens the history; the roles stay', body?.hidden === false && toggle.getAttribute('aria-expanded') === 'true' && PK.doc.querySelectorAll('.ds-select .ds-roles button').length === FIRST.length);
+      hist?.querySelector('.intro-panel-close')?.click();
+      check('PICKER: Close collapses it again; still no /start', body?.hidden === true && !PK.log.urls.some(u => /\/start|\/turn/.test(u)));
+    }
     check('PICKER: the rail offers no "change role" (nothing chosen yet)', !PK.doc.querySelector('.rl-rail .rl-change') && PK.win.__directStart.canChangeRole() === false);
     pkBtns[1].click();
     check('PICKER (no cold open): a pick → /game?scenarioId=…&roleId=<picked>', PK.win.__nav.href === `/game?scenarioId=${SCENARIO_ID}&roleId=${FIRST[1].id}`, PK.win.__nav.href);

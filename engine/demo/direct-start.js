@@ -19,18 +19,24 @@
 //      offers it inline): a role panel in the layout's style. Picking a role goes to that role's
 //      entry — with DEMO_COLD_OPEN on, / decides (its cold open when ready, else back here);
 //      otherwise /game directly.
+//   5. No flash: the boot (readingLayout.js) sets html.ds-boot in <head>, which keeps the native
+//      overlays and the bottom bar from painting while /bootstrap is in flight. It is cleared
+//      when this script's entry or picker is up — or at once if this script bails, so the
+//      page's own entry shows as before.
+//   6. The role picker carries the scenario's full historical introduction as a collapsed
+//      expander (the page's own buildIntroPanelEl) above the role choices.
 // Hooks are pinned by tests/reading-layout.test.mjs.
 (function () {
   'use strict';
   var root = document.documentElement;
   var DS = window.__DIRECT_START__;
-  if (!DS || window.__COLD_OPEN__ || !root.classList.contains('rl')) return;
+  if (!DS || window.__COLD_OPEN__ || !root.classList.contains('rl')) { root.classList.remove('ds-boot'); return; }
 
   var DS_HOOKS = ['renderStreamlinedScreen1', 'startGame', 'restartGame', 'buildClientInitialState', 'buildCharacterHeader',
     'getCardDisplayName', 'updateLocationDisplay', 'feedAppend'];
   var missing = DS_HOOKS.filter(function (n) { return typeof window[n] !== 'function'; });
   // Missing hooks: leave the page's own entry in place (old format, but it works).
-  if (missing.length) { try { console.warn('[direct-start] game page hooks missing: ' + missing.join(', ')); } catch (e) {} return; }
+  if (missing.length) { root.classList.remove('ds-boot'); try { console.warn('[direct-start] game page hooks missing: ' + missing.join(', ')); } catch (e) {} return; }
 
   var enc = encodeURIComponent;
   var roleId = null;
@@ -91,12 +97,26 @@
     var list = roles();
     return list.length > 1 && !list.some(function (r) { return r.id === roleId; });
   }
+  // The full historical introduction, collapsed — the same expander prod's role screen offers
+  // ("Read the full historical introduction"), built by the page's own buildIntroPanelEl. Optional:
+  // an older page without it just shows the roles.
+  function historyPanel() {
+    if (typeof buildIntroPanelEl !== 'function') return null;
+    var panel = buildIntroPanelEl(scenario);
+    if (!panel) return null;
+    panel.classList.add('ds-history');
+    if (typeof bindIntroPanelToggle === 'function') bindIntroPanelToggle(panel);
+    return panel;
+  }
   function renderRolePick() {
     ['role-overlay', 'intro-overlay'].forEach(function (id) { var o = document.getElementById(id); if (o) o.classList.add('hidden'); });
     root.classList.add('ds-pre', 'ds-pick');
+    root.classList.remove('ds-boot');
     document.querySelectorAll('.ds-entry, .ds-select').forEach(function (n) { n.remove(); });
     var block = el('div', 'feed-entry ds-select');
     if (scenario.title) block.appendChild(el('p', 'ds-p ds-bridge', scenario.title));
+    var history = historyPanel();
+    if (history) block.appendChild(history);
     block.appendChild(el('h2', 'ds-role', 'Choose your role'));
     var list = el('ul', 'ds-roles');
     roles().forEach(function (r) {
@@ -134,6 +154,7 @@
     gameState.onboardingFlow = 'streamlined';
     updateLocationDisplay(gameState.location);
     root.classList.add('ds-pre');
+    root.classList.remove('ds-boot');
 
     document.querySelectorAll('.ds-entry, .ds-select').forEach(function (n) { n.remove(); });
     var block = el('div', 'feed-entry ds-entry');
