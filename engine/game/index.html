@@ -886,7 +886,7 @@ li { margin-bottom: 8px; }
         <div id="closing-epilogue-record-text" class="closing-epilogue-text"></div>
       </div>
     </div>
-    <details id="closing-reflection" class="closing-reflection" hidden>
+    <details id="closing-reflection" class="closing-reflection" open hidden>
       <summary id="closing-reflection-label" class="closing-reflection-label">For Reflection</summary>
       <ol id="closing-reflection-list" class="closing-reflection-list"></ol>
     </details>
@@ -1720,6 +1720,9 @@ function showClosingScreen(endState, sessionId) {
       li.textContent = q;
       return li;
     }));
+    // Open by default so a self-guided player sees the questions without a click; still a
+    // <details>, so they can close it. Set here too, so a later closing (restart) opens again.
+    reflEl.open = true;
     reflEl.hidden = false;
   }
 

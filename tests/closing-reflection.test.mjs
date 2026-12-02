@@ -61,6 +61,8 @@ async function run(scenario, events, roleId = 'r') {
     hidden:   refl.hidden,
     visible:  refl.classList.contains('visible'),
     open:     refl.open,
+    tag:      refl.tagName + '>' + (refl.firstElementChild?.tagName || ''),
+    bibOpen:  $('closing-bibliography').open,
     label:    $('closing-reflection-label').textContent,
     items:    [...$('closing-reflection-list').children].map(li => li.textContent),
     elements: $('closing-reflection-list').querySelectorAll('b').length,
@@ -78,9 +80,11 @@ check('after #closing-epilogue, immediately before #closing-bibliography',
   order.indexOf('closing-reflection') === order.indexOf('closing-epilogue') + 1
   && order.indexOf('closing-bibliography') === order.indexOf('closing-reflection') + 1, JSON.stringify(order));
 
-head('field present → rendered, collapsed, revealed');
+head('field present → rendered, open, revealed');
 check('block shown and faded in', !r.hidden && r.visible, JSON.stringify(r));
-check('collapsed by default (no open attribute)', r.open === false);
+check('open by default, so the questions show without a click', r.open === true);
+check('still collapsible: a <details> with its <summary>', r.tag === 'DETAILS>SUMMARY', r.tag);
+check('Primary Sources still collapsed by default', r.bibOpen === false);
 check('summary is the authored title', r.label === 'Before You Go', JSON.stringify(r.label));
 check('questions in order, trimmed', JSON.stringify(r.items) === JSON.stringify(['What did you want, and why?', 'Where did you hesitate?', '<b>Not markup</b>']), JSON.stringify(r.items));
 check('question text is text, not markup', r.elements === 0);
