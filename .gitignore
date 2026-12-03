@@ -31,3 +31,4 @@ engine/data/scenarios/versions/
 
 # Scenario rollback points written by scripts/scenario-snapshot.mjs — data, not code.
 snapshots/
+transcripts/
