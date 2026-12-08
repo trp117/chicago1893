@@ -17,7 +17,10 @@
 //    or as a bare locus continuing the previous segment's work ("VIII.2.3 (Victorinus's …)").
 //  - ALL OR NOTHING per citation: if any segment fails to parse, the WHOLE citation is kept
 //    verbatim, so a fragment never loses the context its neighbours gave it ("…cross-referenced
-//    with his birth date…" keeps the "Confessions VIII" in front of it).
+//    with his birth date…" keeps the "Confessions VIII" in front of it) — UNLESS every segment
+//    stands on its own (opens with a capital or digit, is not a bare locus): then each segment
+//    is its own exact unit, so "1st Division After Action Report, May 1918; Lanza, …" is two
+//    entries and the report dedupes across every citation that names it (Steel Curtain, Dec 2026).
 //  - A segment with no locus is one exact unit, deduped by its text — never split into
 //    author/work ("NASA Astronaut Biography, JSC" is not an author and a work).
 //  - A plain four-digit year is a date, never a locus ("August 1776", "(1878)").
@@ -29,6 +32,8 @@
 //    sort numerically (III before IX — plain alphabetical sorting gets that wrong).
 //  - Order: linked entries first (as before), then ONE case-insensitive alphabetical list of
 //    everything else, so the order never depends on which entries happened to parse.
+
+import { surfacedFacts } from './FactSurfacing.js';
 
 const ROMAN = { I: 1, V: 5, X: 10, L: 50, C: 100 };
 const romanToInt = s => {
@@ -137,7 +142,18 @@ export function consolidateBibliography(entries) {
       if (!p) { failed = true; break; }
       parsed.push(p); prev = p;
     }
-    if (failed) { verbatim.add(e.citation.trim().replace(/\s+/g, ' ')); continue; }
+    if (failed) {
+      // STANDALONE SPLIT. A citation the parser cannot read is still two works when every
+      // ";" segment stands on its own — opens with a capital or a digit and is not a bare
+      // locus continuing its neighbour: "1st Division After Action Report, May 1918; Lanza,
+      // Conrad H., '…,' Field Artillery Journal, 1935". Each segment becomes its own exact
+      // unit (deduped by text, a trailing period dropped). A segment that leans on its
+      // neighbour ("cross-referenced with …", "VIII.2.3 (…)") keeps the whole citation verbatim.
+      const segs = e.citation.split(';').map(s => s.trim().replace(/\s+/g, ' ').replace(/\.$/, '')).filter(Boolean);
+      if (segs.length > 1 && segs.every(s => /^[\p{Lu}\p{N}]/u.test(s) && !LOCUS_RE.test(s))) segs.forEach(s => units.add(s));
+      else verbatim.add(e.citation.trim().replace(/\s+/g, ' '));
+      continue;
+    }
     for (const p of parsed) {
       if (p.unit) { units.add(p.unit.replace(/\s+/g, ' ')); continue; }
       const key = p.work.toLowerCase();
@@ -153,4 +169,39 @@ export function consolidateBibliography(entries) {
     .map(citation => ({ citation, url: null, access_note: null }));
   linked.sort((a, b) => a.citation.localeCompare(b.citation));
   return [...linked, ...rest];
+}
+
+// ─── Assembly (moved from gameRouter.js) ─────────────────────────────────────────────────────
+
+function normSource(val) {
+  if (!val) return { citation: '', url: null, access_note: null };
+  if (typeof val === 'string') return { citation: val, url: null, access_note: null };
+  return { citation: val.citation || '', url: val.url || null, access_note: val.access_note || null };
+}
+
+// The closing screen's Primary Sources: one source per character fate the player met, and one
+// per pre-seeded technical fact that SURFACED in this session (FactSurfacing.js — read off
+// `sessionText`, the session transcript). Every reviewed fact is pre-seeded into every role's
+// session, so without that test each ending listed every fact's source: the Steel Curtain
+// artillery ending cited the infantry's Chauchat book. No sessionText → every active fact counts
+// (the list as it was before the test existed).
+export function assembleBibliography(scenarioData, summary, sessionState, sessionText) {
+  const interacted  = new Set(summary?.interacted_characters || []);
+  const activeFacts = new Set(
+    (sessionState?.technicalFacts || [])
+      .filter(f => f.pre_seeded && (f.status === 'current' || f.status === 'stale'))
+      .map(f => f.fact_id)
+  );
+  const facts    = (scenarioData?.technical_facts?.facts || []).filter(f => activeFacts.has(f.fact_id) && f.source);
+  const surfaced = surfacedFacts(facts, sessionText);
+  const bibMap = new Map();
+  (scenarioData?.epilogue?.character_fates || [])
+    .filter(f => interacted.has(f.character_id) && f.primary_source)
+    .forEach(f => { const s = normSource(f.primary_source); if (s.citation && !bibMap.has(s.citation)) bibMap.set(s.citation, s); });
+  facts
+    .filter(f => surfaced.has(f.fact_id))
+    .forEach(f => { const s = normSource(f.source); if (s.citation && !bibMap.has(s.citation)) bibMap.set(s.citation, s); });
+  // Exact-deduped above; consolidateBibliography merges loci of the same work, splits compound
+  // citations, and keeps what it cannot split verbatim.
+  return consolidateBibliography([...bibMap.values()]);
 }

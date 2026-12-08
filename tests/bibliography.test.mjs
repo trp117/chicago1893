@@ -79,9 +79,12 @@ check('a year is never a locus', JSON.stringify(cites(["Washington's General Ord
 check('a segment with no locus is one exact unit', JSON.stringify(cites(['Congressional Record; NASA Astronaut Biography, JSC']))
   === JSON.stringify(['Congressional Record', 'NASA Astronaut Biography, JSC']));
 check('exact units dedupe across citations', cites(['A, Work 1; Possidius, Vita Augustini', 'B, Other 2; Possidius, Vita Augustini']).filter(c => c === 'Possidius, Vita Augustini').length === 1);
-check('modern citation with a year in parentheses kept verbatim',
-  cites(['Gene Kranz, Failure Is Not an Option (2000); NASA Mission Control shift logs, April 1970'])[0]
-  === 'Gene Kranz, Failure Is Not an Option (2000); NASA Mission Control shift logs, April 1970');
+// Two standalone works joined by ";" are two entries (standalone split, Dec 2026). Was: kept verbatim.
+check('modern two-work citation splits into its works',
+  JSON.stringify(cites(['Gene Kranz, Failure Is Not an Option (2000); NASA Mission Control shift logs, April 1970']))
+  === JSON.stringify(['Gene Kranz, Failure Is Not an Option (2000)', 'NASA Mission Control shift logs, April 1970']));
+check('standalone split leaves a bare-locus segment whole',
+  cites(['Report of the Commission, 1919; 3.2 (appendix)']).length === 1);
 
 head('linked entries and order');
 {

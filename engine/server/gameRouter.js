@@ -41,7 +41,7 @@ import { stripUnverifiedDeep, stripUnverifiedFromJson, withUnverifiedStripped } 
 import { characterLabel, attachSpeakerNames, relabelHistory, relabelPlayerVoice } from '../services/SpeakerNames.js';
 import { buildSystemPrompt as buildSystemPromptFromData } from '../promptBuilder.js';
 import { SchemaValidator } from '../services/SchemaValidator.js';
-import { consolidateBibliography } from '../services/Bibliography.js';
+import { assembleBibliography } from '../services/Bibliography.js';
 import * as appData from '../data.js';
 import { AnchorTracker } from '../services/AnchorTracker.js';
 import { makeIsAllowedScenario, makeIsVisibleRole } from './demoMode.js';
@@ -512,30 +512,7 @@ function scrubTurnMeta(text) {
   return text.replace(TURN_META_RE, '').replace(/  +/g, ' ').trim();
 }
 
-function normSource(val) {
-  if (!val) return { citation: '', url: null, access_note: null };
-  if (typeof val === 'string') return { citation: val, url: null, access_note: null };
-  return { citation: val.citation || '', url: val.url || null, access_note: val.access_note || null };
-}
-
-function assembleBibliography(scenarioData, summary, sessionState) {
-  const interacted  = new Set(summary.interacted_characters);
-  const activeFacts = new Set(
-    (sessionState?.technicalFacts || [])
-      .filter(f => f.pre_seeded && (f.status === 'current' || f.status === 'stale'))
-      .map(f => f.fact_id)
-  );
-  const bibMap = new Map();
-  (scenarioData.epilogue?.character_fates || [])
-    .filter(f => interacted.has(f.character_id) && f.primary_source)
-    .forEach(f => { const s = normSource(f.primary_source); if (s.citation && !bibMap.has(s.citation)) bibMap.set(s.citation, s); });
-  (scenarioData.technical_facts?.facts || [])
-    .filter(f => activeFacts.has(f.fact_id) && f.source)
-    .forEach(f => { const s = normSource(f.source); if (s.citation && !bibMap.has(s.citation)) bibMap.set(s.citation, s); });
-  // Exact-deduped above; consolidateBibliography merges loci of the same work, splits compound
-  // citations it can parse, and keeps everything else verbatim (engine/services/Bibliography.js).
-  return consolidateBibliography([...bibMap.values()]);
-}
+// assembleBibliography (Primary Sources) lives in engine/services/Bibliography.js.
 
 // Strip {text,source} objects back to plain strings before sending to the prose-generation LLM.
 // key_facts and historical_frame may be stored as objects after the schema change; the
@@ -2787,7 +2764,7 @@ Do not open with the historical context. Open inside the character's body. Let t
         console.log('[EPILOGUE-CLOSE] epilogue API result — success:', !!epilogueResult, 'session_block:', epilogueResult?.session_block?.length, 'record_block:', epilogueResult?.record_block?.length);
 
         try {
-          bibliography = assembleBibliography(scenarioData, summary, sessionState);
+          bibliography = assembleBibliography(scenarioData, summary, sessionState, narrativeTranscript);
         } catch (e) {
           console.error('[BIBLIOGRAPHY]', e.message);
         }

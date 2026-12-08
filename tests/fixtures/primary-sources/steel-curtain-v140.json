@@ -1,0 +1,175 @@
+{
+ "_note": "Frozen 2026-12-08 from steel_curtain_cantigny v140 (snapshot steel_curtain_cantigny_20261208T211456Z). Do not refresh from live data: the assertions pin these exact strings.",
+ "facts": [
+  {
+   "fact_id": "h_hour_cantigny_28_may_1918",
+   "content": "H-Hour for the 28th Infantry Regiment's assault on Cantigny on 28 May 1918 was 06:45 AM local time.",
+   "source": {
+    "url": null,
+    "citation": "U.S. Army Center of Military History, 'The United States Army in the World War 1917–1919,' Vol. 4; 1st Division After Action Report, May 1918",
+    "access_note": null
+   }
+  },
+  {
+   "fact_id": "preparatory_barrage_opening_time",
+   "content": "The American and French preparatory artillery barrage supporting the Cantigny assault opened at approximately 04:45 AM on 28 May 1918, roughly two hours before H-Hour.",
+   "source": {
+    "url": null,
+    "citation": "1st Division Artillery Brigade After Action Report, May 1918; Bullard, Robert L., 'Personalities and Reminiscences of the War,' 1925",
+    "access_note": null
+   }
+  },
+  {
+   "fact_id": "creeping_barrage_lift_interval",
+   "content": "The rolling barrage supporting the Cantigny assault advanced at a rate of 100 meters every two minutes across the attack frontage.",
+   "source": {
+    "url": null,
+    "citation": "1st Division Field Orders No. 18, 26 May 1918; U.S. Army Center of Military History, Cantigny operational records",
+    "access_note": null
+   }
+  },
+  {
+   "fact_id": "28th_infantry_assault_frontage",
+   "content": "The 28th Infantry Regiment attacked on a frontage of approximately 1,600 meters, with three battalions deployed for the assault on Cantigny village.",
+   "source": {
+    "url": null,
+    "citation": "1st Division After Action Report, May 1918; Marshall, George C., 'Memoirs of My Services in the World War,' written 1923, published 1976",
+    "access_note": null
+   }
+  },
+  {
+   "fact_id": "french_artillery_support_cantigny",
+   "content": "The 1st Division attacked under the French X Corps, which reinforced its artillery with eighty-four French 75mm guns and twelve 155mm guns; Group Parker's six batteries of 75mm guns fired in the preparation. The division's own artillery was the 6th and 7th Field Artillery (75mm guns) and the 5th Field Artillery, whose 155mm Schneider howitzers were its heavy pieces.",
+   "source": {
+    "url": null,
+    "citation": "The Battle of Cantigny, The Army Historical Foundation (armyhistory.org); U.S. Army Center of Military History, 'The United States Army in the World War 1917–1919,' Vol. 4",
+    "access_note": null
+   }
+  },
+  {
+   "fact_id": "schneider_155mm_howitzer_specs",
+   "content": "The Canon obusier de 155 C modèle 1917 Schneider fired a 43.55 kg shell to a maximum range of 11,300 meters, with a sustained rate of fire of approximately one round per minute per gun.",
+   "source": {
+    "url": null,
+    "citation": "French Artillery Technical Manual, Matériel d'artillerie, 1917 edition; Hogg, Ian V., 'Allied Artillery of World War One,' 1998",
+    "access_note": null
+   }
+  },
+  {
+   "fact_id": "german_counter_barrage_timing_cantigny",
+   "content": "German counter-battery and counter-attack artillery fire against the Cantigny position began within approximately twenty to thirty minutes of the American assault wave reaching the village, commencing around 07:30 AM on 28 May 1918.",
+   "source": {
+    "url": null,
+    "citation": "1st Division After Action Report, May 1918; Lanza, Conrad H., 'The Artillery Support of the Infantry at Cantigny,' Field Artillery Journal, 1935",
+    "access_note": null
+   }
+  },
+  {
+   "fact_id": "german_counter_attacks_number_cantigny",
+   "content": "German forces launched six counter-attacks against the American position at Cantigny between the afternoon of 28 May and 31 May 1918.",
+   "source": {
+    "url": null,
+    "citation": "U.S. Army Center of Military History, 'The United States Army in the World War 1917–1919,' Vol. 4; 1st Division After Action Report, May 1918",
+    "access_note": null
+   }
+  },
+  {
+   "fact_id": "28th_infantry_casualties_cantigny",
+   "content": "The 28th Infantry Regiment suffered more than 1,000 casualties — killed, wounded, and missing — during the Cantigny operation between 28 and 31 May 1918.",
+   "source": {
+    "url": null,
+    "citation": "1st Division After Action Report, May 1918; U.S. Army Center of Military History, Cantigny operational records",
+    "access_note": null
+   }
+  },
+  {
+   "fact_id": "chauchat_open_magazine_failure_mode",
+   "content": "The Chauchat (CSRG) automatic rifle used a semi-circular open-sided magazine holding 20 rounds of 8mm Lebel ammunition; the open sides of the magazine were the primary source of mud and debris fouling in field conditions, causing feed stoppages, and this failure mode was extensively documented in AEF ordnance reports from 1917–1918.",
+   "source": {
+    "url": null,
+    "citation": "AEF Ordnance Department Reports, 1917–1918; Demaison, Gerard and Buffetaut, Yves, 'Honor Bound: The Chauchat Machine Rifle,' 1995",
+    "access_note": null
+   }
+  },
+  {
+   "fact_id": "field_telephone_twisted_pair_resistance_standard",
+   "content": "Standard U.S. Army Signal Corps twisted-pair field telephone wire of the First World War had a low, roughly constant loop resistance per mile of run; a resistance reading significantly above the baseline for a given cable run indicated insulation failure, ground fault, or line break.",
+   "source": {
+    "url": null,
+    "citation": "U.S. Army Signal Corps Technical Manual, Field Wire and Cable, 1917; U.S. Army Signal Corps Equipment Specifications, 1917–1918",
+    "access_note": null
+   }
+  },
+  {
+   "fact_id": "ground_fault_wet_chalk_conductivity",
+   "content": "Chalk-saturated water in the Picardy region has measurable electrical conductivity due to dissolved calcium carbonate and mineral salts, sufficient to create a ground fault path completing a telephone circuit to earth when bare copper conductor contacts pooled water in shell craters.",
+   "source": {
+    "url": null,
+    "citation": "U.S. Army Signal Corps Technical Manual, Field Wire and Cable, 1917; Royal Engineers Signal Service technical notes on ground fault conditions, France 1916–1918",
+    "access_note": null
+   }
+  },
+  {
+   "fact_id": "cantigny_village_distance_from_american_lines",
+   "content": "The village of Cantigny lay approximately 400 to 600 meters forward of the American front-line trenches at the point of the 28 May 1918 assault.",
+   "source": {
+    "url": null,
+    "citation": "1st Division Field Orders No. 18, 26 May 1918; 1st Division operational maps, May 1918, U.S. National Archives",
+    "access_note": null
+   }
+  },
+  {
+   "fact_id": "french_flamethrower_support_cantigny",
+   "content": "French Army Schneider tanks (twelve in total) and French flamethrower teams (lance-flammes) were attached to support the 28th Infantry's assault at Cantigny, providing direct fire support into fortified positions within the village.",
+   "source": {
+    "url": null,
+    "citation": "1st Division After Action Report, May 1918; Marshall, George C., 'Memoirs of My Services in the World War,' written 1923, published 1976",
+    "access_note": null
+   }
+  },
+  {
+   "fact_id": "82nd_reserve_infantry_regiment_german_unit",
+   "content": "Cantigny was held on 28 May 1918 by the German 82nd Reserve Division (Reserve Infantry Regiments 270, 271, and 272), with the 25th Reserve Division (Reserve Infantry Regiments 83 and 118, Infantry Regiment 168) also in the sector, all under the 18th Army of General Oskar von Hutier.",
+   "source": {
+    "url": null,
+    "citation": "U.S. War Department, General Staff, \"Histories of Two Hundred and Fifty-One Divisions of the German Army which Participated in the War (1914–1918)\" (Washington: Government Printing Office, 1920) — 82d Reserve Division and 25th Reserve Division entries",
+    "access_note": null
+   }
+  },
+  {
+   "fact_id": "5th_field_artillery_regiment_1st_division",
+   "content": "The 5th Field Artillery Regiment was the 155mm howitzer regiment of the 1st Division Artillery Brigade, equipped with 155mm Schneider howitzers, and provided heavy fire support for the Cantigny assault.",
+   "source": {
+    "url": null,
+    "citation": "1st Division Artillery Brigade After Action Report, May 1918; U.S. Army Center of Military History, 1st Division order of battle records",
+    "access_note": null
+   }
+  },
+  {
+   "fact_id": "signal_corps_pyrotechnic_signals_aef",
+   "content": "AEF Signal Corps forward observer pyrotechnic signals in May 1918 included colored flares and rockets for artillery communication; the standard visual signal for 'barrage on target — continue lift' was a green rocket, while red indicated 'barrage short — do not lift.'",
+   "source": {
+    "url": null,
+    "citation": "AEF Signal Corps Standing Operating Procedures, 1918; U.S. Army Signal Corps Historical Records, National Archives, RG 120",
+    "access_note": null
+   }
+  },
+  {
+   "fact_id": "george_marshall_cantigny_coordination_role",
+   "content": "Lieutenant Colonel George C. Marshall, G-3 (Operations) of the 1st Division, was the primary staff officer responsible for coordinating the Cantigny assault plan, including the artillery lift schedule and inter-Allied coordination with French forces.",
+   "source": {
+    "url": null,
+    "citation": "Marshall, George C., 'Memoirs of My Services in the World War,' written 1923, published 1976; Pogue, Forrest C., 'George C. Marshall: Education of a General,' 1963",
+    "access_note": null
+   }
+  }
+ ],
+ "mccormick_fate": {
+  "character_id": "char_mccormick",
+  "primary_source": {
+   "url": null,
+   "citation": "First Division Museum at Cantigny — Robert R. McCormick biography; Robert R. McCormick, wartime diary, 1918.",
+   "access_note": null
+  }
+ }
+}
