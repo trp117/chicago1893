@@ -65,6 +65,7 @@ const SUITE = [
   ['glossary: artifact link line (jsdom)',      'glossary-artifact-link.test.mjs'],
   ['glossary: underline cap per session (jsdom)', 'glossary-underline-cap.test.mjs'],
   ['primary sources: consolidation',        'bibliography.test.mjs'],
+  ['closing: composite/fictional note',     'composite-note.test.mjs'],
   ['DEMO_MODE: off = prod bytes; on = contained', 'demo-mode.test.mjs'],
   ['DEMO_MODE: budget, caps, rate, transcripts', 'demo-limits.test.mjs'],
   ['DEMO_MODE: per-demo branding + budget row', 'demo-branding.test.mjs'],

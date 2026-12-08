@@ -1697,8 +1697,10 @@ function showClosingScreen(endState, sessionId) {
 
   document.getElementById('candle-indicator')?.style?.setProperty('display', 'none');
 
-  const aftermath = scenario?.historical_aftermath || '';
+  const aftermath = (scenario?.historical_aftermath || '').trim();
   aftermathEl.textContent = aftermath;
+  // No aftermath authored: take the div out of the layout, so its bottom margin leaves no gap.
+  aftermathEl.hidden = !aftermath;
 
   // CLOSING REFLECTION. Authored and optional, in one of two shapes:
   //   role-keyed  closing_reflection[<roleId>] = { title, questions }  — the active role's entry
@@ -1904,14 +1906,11 @@ function showClosingScreen(endState, sessionId) {
                 return `<li class="closing-bibliography-item">${inner}</li>`;
               }).join('');
             }
-            if (evt.composite_disclosure?.length && compNoteEl && compNoteTexEl) {
+            // The server writes the note (CompositeNote.js): each invented character labelled
+            // composite or fictional, in the same terms the Historical Record uses.
+            if (evt.composite_note && compNoteEl && compNoteTexEl) {
               hasCompositeNote = true;
-              const names   = evt.composite_disclosure.map(c => c.name);
-              const plural   = names.length > 1;
-              const nameList = plural
-                ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]
-                : names[0];
-              compNoteTexEl.textContent = `${nameList} ${plural ? 'are fictional composites' : 'is a fictional composite'} placed within a documented historical context. ${plural ? 'These characters are' : 'This character is'} not based on identified historical individuals.`;
+              compNoteTexEl.textContent = evt.composite_note;
             }
             // The loader stays up: triggerClosingSequence cross-fades it out as the epilogue appears.
             triggerClosingSequence(hasEpilogue, reflectionReady, hasBibliography, hasCompositeNote);

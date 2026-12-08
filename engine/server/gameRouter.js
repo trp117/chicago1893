@@ -46,6 +46,7 @@ import * as appData from '../data.js';
 import { AnchorTracker } from '../services/AnchorTracker.js';
 import { makeIsAllowedScenario, makeIsVisibleRole } from './demoMode.js';
 import { checkInputSafety, MINOR_SELF_STATEMENT_NOTE } from '../services/InputSafetyGate.js';
+import { isInvented, KIND_PHRASE, compositeNoteText } from '../services/CompositeNote.js';
 import { createBudget, createDailyCap, createRateLimiter, DEMO_LIMIT_COPY } from './demoLimits.js';
 import { fingerprintScenarioData, buildColdOpenState, seedColdOpenStoryTracking, coldOpenHistorySeed, coldOpenTranscriptHeader, coldOpenIntroDisplay } from './coldOpen.js';
 
@@ -552,11 +553,13 @@ function normalizeEpilogueForLLM(epilogueData) {
   };
 }
 
+// The invented characters the player met — composite AND fictional (CompositeNote.js) — each
+// with its classification, so the note can label them.
 function getCompositeDisclosure(epilogueData, summary) {
   const interacted = new Set(summary.interacted_characters || []);
   return (epilogueData?.character_fates || [])
-    .filter(f => interacted.has(f.character_id) && f.classification === 'composite')
-    .map(f => ({ character_id: f.character_id, name: f.name }));
+    .filter(f => interacted.has(f.character_id) && isInvented(f.classification))
+    .map(f => ({ character_id: f.character_id, name: f.name, classification: f.classification }));
 }
 
 // proximitySession — the role carried NO defining-moment block at all, so there was never
@@ -732,11 +735,17 @@ export async function generateEpilogueText(epilogueData, sessionSummary, closing
   const filteredEpilogueData = epilogueData ? { ...epilogueData, character_fates: fatesForLLM } : epilogueData;
 
   const interactedSet  = new Set(sessionSummary.interacted_characters || []);
-  const compositeNames = (epilogueData?.character_fates || [])
-    .filter(f => interactedSet.has(f.character_id) && f.classification === 'composite')
-    .map(f => f.name);
-  const compositeRule = compositeNames.length > 0
-    ? `COMPOSITE CHARACTER CONSTRAINT: The following characters are fictional composites — invented figures placed within a documented historical context. They have no individual historical record: ${compositeNames.join(', ')}. Do NOT assign, imply, or speculate about their individual outcomes or fates. Do NOT write phrases such as "their fate is unknown" or "what became of them is unrecorded" — these still imply a real person. If you must reference them, note only the documented role they represented (e.g. a soldier present on Dog Green Sector on June 6, 1944) without any claim about what happened to that individual.`
+  // Invented characters met this session, composite and fictional alike. Neither kind has an
+  // individual historical record. The record block must name each by the same term the closing
+  // note uses (CompositeNote.js KIND_PHRASE), so the two never disagree about who was real.
+  const inventedFates = (epilogueData?.character_fates || [])
+    .filter(f => interactedSet.has(f.character_id) && isInvented(f.classification));
+  const compositeRule = inventedFates.length > 0
+    ? [
+        'INVENTED CHARACTER CONSTRAINT: The following characters are invented — not identified historical individuals. They have no individual historical record:',
+        ...inventedFates.map(f => `  - ${f.name}: ${KIND_PHRASE[f.classification]} (${f.classification === 'composite' ? 'stands in for real people of this time and place whose names were not recorded' : 'created for this story'})`),
+        `Do NOT assign, imply, or speculate about their individual outcomes or fates. Do NOT write phrases such as "their fate is unknown" or "what became of them is unrecorded" — these still imply a real person. Do NOT describe them as if they were documented people (never "${inventedFates[0].name} served…" or "…filled the role…" as plain fact). If you reference one, call them by the exact term above in the same sentence — e.g. "${inventedFates[0].name}, ${KIND_PHRASE[inventedFates[0].classification]}, …" — and then give only the documented record of the role they represent, without any claim about what happened to that individual.`,
+      ].join('\n')
     : '';
 
   // ── Call 1: session block ────────────────────────────────────────────────────
@@ -936,7 +945,7 @@ export async function generateEpilogueText(epilogueData, sessionSummary, closing
   // Layer 1 = documented fates of the OTHER characters met. interacted_characters is the
   // session's introducedNpcs, which never contains the player's own character; composites are
   // left out because the composite rule forbids giving them an individual fate.
-  const layer1Fates = fatesForLLM.filter(f => interactedSet.has(f.character_id) && f.classification !== 'composite').length;
+  const layer1Fates = fatesForLLM.filter(f => interactedSet.has(f.character_id) && !isInvented(f.classification)).length;
   const budget      = recordWordBudget(layer1Fates);
 
   const recordSystemPrompt = [
@@ -2805,12 +2814,16 @@ Do not open with the historical context. Open inside the character's body. Let t
       const scenarioComposites = (scenarioData?.composite_disclosure || [])
         .filter(name => interactedNames.size === 0 || interactedNames.has(name))
         .filter(name => !epilogueNames.has(name))
-        .map(name => ({ name }));
+        // A fate that carries its own classification is authoritative: a name the old list calls
+        // a composite but whose fate says fictional (or real) is not re-labelled from the list.
+        .filter(name => !(scenarioData?.epilogue?.character_fates || []).some(f => f.name === name && f.classification))
+        .map(name => ({ name, classification: 'composite' }));
 
       const compositeDisclosure = [...epilogueComposites, ...scenarioComposites];
+      const compositeNote       = compositeNoteText(compositeDisclosure);
       console.log('[EPILOGUE-CLOSE] composite_disclosure — count:', compositeDisclosure.length, '(epilogue:', epilogueComposites.length, ', scenario:', scenarioComposites.length, ')');
 
-      sendSse(res, { type: 'done', closing_prose: prose, epilogue: epilogueResult, bibliography, composite_disclosure: compositeDisclosure });
+      sendSse(res, { type: 'done', closing_prose: prose, epilogue: epilogueResult, bibliography, composite_disclosure: compositeDisclosure, composite_note: compositeNote });
       res.end();
       if (demo) demo.write('closing', () => demo.store.patchTranscript(sessionId, {
         closing: {
@@ -2869,9 +2882,8 @@ Do not open with the historical context. Open inside the character's body. Let t
               }
             }
           }
-          if (compositeDisclosure.length) {
-            const names = compositeDisclosure.map(c => c.name).join(', ');
-            lines.push('', '---', '', '## A Note on the Characters', '', `${names} ${compositeDisclosure.length === 1 ? 'is a fictional composite' : 'are fictional composites'} placed within a documented historical context. ${compositeDisclosure.length === 1 ? 'This character is' : 'These characters are'} not based on identified historical individuals.`);
+          if (compositeNote) {
+            lines.push('', '---', '', '## A Note on the Characters', '', compositeNote);
           }
           lines.push('');
           // Story-bound fork only — i.e. the transcript already carries per-turn diagnostic
