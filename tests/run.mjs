@@ -64,6 +64,7 @@ const SUITE = [
   ['glossary markup: forms + dialogue (jsdom)', 'glossary-markup.test.mjs'],
   ['glossary: artifact link line (jsdom)',      'glossary-artifact-link.test.mjs'],
   ['glossary: underline cap per session (jsdom)', 'glossary-underline-cap.test.mjs'],
+  ['glossary: not_before homograph exclusion (jsdom)', 'glossary-not-before.test.mjs'],
   ['primary sources: consolidation',        'bibliography.test.mjs'],
   ['primary sources: split + fact scoping', 'primary-sources-scope.test.mjs'],
   ['closing: composite/fictional note',     'composite-note.test.mjs'],

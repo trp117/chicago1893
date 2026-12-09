@@ -3740,6 +3740,32 @@ function glossTermPattern(term) {
   return forms.length > 1 ? `(?:${forms.join('|')})` : forms[0];
 }
 
+// NOT_BEFORE — optional, authored per term, for a homograph only: a list of words that must
+// not FOLLOW the term for it to count. "lift" (the barrage lift) is also the verb in "lifts the
+// test set" / "lift the earpiece"; with not_before ["the","his",…] those are never wrapped, so
+// they never take one of the term's GLOSSARY_UNDERLINE_CAP underlines either.
+//
+// A term without a usable not_before gets glossTermPattern(term) UNCHANGED — the same string,
+// byte for byte (tests/glossary-not-before.test.mjs holds every live term to its frozen
+// pre-change pattern). Words are whole words, case-insensitive, after any run of whitespace.
+// Entries that are not plain words (letters, apostrophes, hyphens) are ignored.
+function glossNotBefore(entry) {
+  const raw = entry?.not_before;
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(w => typeof w === 'string' && /^[A-Za-z'‘’-]+$/.test(w.trim())).map(w => w.trim());
+}
+function glossEntryPattern(entry) {
+  const p = glossTermPattern(entry.term);
+  const nb = glossNotBefore(entry);
+  if (!nb.length) return p;
+  return `${p}(?!\\s+(?:${nb.map(escapeRegex).join('|')})(?![\\w\\-]))`;
+}
+// The per-term alternation, one capture group per distinct term. Shared by markupGlossaryWith
+// and glossTermKeyer, so matching and cap-keying always use the same patterns.
+function glossAlternation(uniq) {
+  return uniq.map(t => `(${glossEntryPattern(t)})`).join('|');
+}
+
 // ARTIFACT LINK — optional, authored per term: artifactUrl, artifactLabel, artifactSource.
 // With an http(s) artifactUrl the popover gains one line under the definition: the source, then
 // a text link (artifactLabel, else "View →") that opens the URL in a new tab. Nothing is
@@ -3808,7 +3834,7 @@ function markupGlossaryWith(uniq, html) {
   // got one match per render — which the sensory opening routinely consumed before the body was
   // reached. The guards still reject substring hits ("breach" inside "breached") and hyphenated
   // neighbours.
-  const re = new RegExp(`(?<![\\w\\-])(?:${uniq.map(t => `(${glossTermPattern(t.term)})`).join('|')})(?![\\w\\-])`, 'gi');
+  const re = new RegExp(`(?<![\\w\\-])(?:${glossAlternation(uniq)})(?![\\w\\-])`, 'gi');
 
   // Function replacer, never a replacement string: $&, $', $` and $1 inside a definition are
   // inert here. As a replacement string, a definition containing $' would splice the remainder
@@ -3850,7 +3876,7 @@ const GLOSSARY_UNDERLINE_CAP = 3;
 function glossTermKeyer() {
   const uniq = glossaryUniqTerms();
   if (!uniq.length) return () => null;
-  const re = new RegExp(`^(?:${uniq.map(t => `(${glossTermPattern(t.term)})`).join('|')})$`, 'i');
+  const re = new RegExp(`^(?:${glossAlternation(uniq)})$`, 'i');
   return text => {
     const m = text ? re.exec(text) : null;
     if (!m) return null;
