@@ -208,6 +208,10 @@
   function onKey(e) { if (e.key === 'Escape') closePanel(); }
   function roleHref(id) {
     var q = 'scenarioId=' + enc(scenario.id) + '&roleId=' + enc(id);
+    // READING LEVELS: a role switch keeps the level the page was opened at.
+    var lvl = null;
+    try { lvl = new URLSearchParams(location.search).get('level'); } catch (e) {}
+    if (lvl) q += '&level=' + enc(lvl);
     return DS.coldOpen ? '/?' + q : '/game?' + q;
   }
   function openRoles() {

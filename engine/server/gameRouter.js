@@ -48,6 +48,7 @@ import { makeIsAllowedScenario, makeIsVisibleRole } from './demoMode.js';
 import { checkInputSafety, MINOR_SELF_STATEMENT_NOTE } from '../services/InputSafetyGate.js';
 import { isInvented, KIND_PHRASE, compositeNoteText } from '../services/CompositeNote.js';
 import { createBudget, createDailyCap, createRateLimiter, DEMO_LIMIT_COPY } from './demoLimits.js';
+import { normalizeReadingLevel, readingLevelClosingDirective, coldOpenCut } from '../services/ReadingLevel.js';
 import { fingerprintScenarioData, buildColdOpenState, seedColdOpenStoryTracking, coldOpenHistorySeed, coldOpenTranscriptHeader, coldOpenIntroDisplay } from './coldOpen.js';
 
 // DEMO_MODE spend metering. Every paid Claude call on the play path hands its usage block to
@@ -1083,13 +1084,16 @@ export function createGameRouter(contentRepos, config = {}) {
     // The entry's display content. No model call: a cached row read and nothing else. The baked
     // state is not sent — only what the page shows, plus where the opening plays (its header).
     r.get('/cold-open', async (req, res) => {
-      const { scenarioId, roleId } = req.query;
+      const { scenarioId, roleId, level } = req.query;
       const notFound = () => res.status(404).json({ error: 'Not found.' });
       if (typeof scenarioId !== 'string' || typeof roleId !== 'string' || !isAllowedScenario(scenarioId) || !isVisibleRole(scenarioId, roleId)) return notFound();
       try {
         const row = await coldOpen.get(scenarioId, roleId);
         if (!row) return notFound();
-        const { intro, lean, baked } = row.content;
+        const { intro, baked } = row.content;
+        // READING LEVELS: the leveled cut when the flag is on and the row carries one for the
+        // level asked; content.lean (the default) otherwise — and always when no level is asked.
+        const { cut: lean } = coldOpenCut(row.content, level);
         res.set('Cache-Control', 'no-store').json({
           scenarioId, roleId,
           intro:       coldOpenIntroDisplay(intro),
@@ -1122,13 +1126,23 @@ export function createGameRouter(contentRepos, config = {}) {
         }
         if (typeof scenarioId !== 'string' || !isAllowedScenario(scenarioId)) return refuseScenario(res);
         if (!isVisibleRole(scenarioId, roleId)) return res.status(404).json({ error: 'This opening is not available.' });
-        const row = await coldOpen.get(scenarioId, roleId);
-        if (!row) return res.status(404).json({ error: 'This opening is not available.' });
+        const fetchedRow = await coldOpen.get(scenarioId, roleId);
+        if (!fetchedRow) return res.status(404).json({ error: 'This opening is not available.' });
+        // READING LEVELS: the session plays at co.level when the flag is on and the level is valid.
+        // The opening it continues from is the cut the player read (GET /cold-open picked the same
+        // one), so the history seed, the unseen-NPC check and the transcript all use it. No level:
+        // the row as it is, untouched.
+        const readingLevel = normalizeReadingLevel(co.level);
+        const row = readingLevel ? { ...fetchedRow, content: { ...fetchedRow.content, lean: coldOpenCut(fetchedRow.content, readingLevel).cut } } : fetchedRow;
         const { scenario, playerRoles, characters } = await getScenarioData(repos, scenarioId);
         const role = playerRoles.find(x => x.id === roleId);
         if (!role) return res.status(404).json({ error: 'This opening is not available.' });
 
         const { state, unseen } = buildColdOpenState(row.content, { scenario, characters, role });
+        if (readingLevel) {
+          state.readingLevel = readingLevel;
+          console.log(`[READING-LEVEL] cold open scenario=${scenarioId} role=${roleId} level=${readingLevel} cut=${row.content.lean === fetchedRow.content.lean ? 'default (none authored)' : readingLevel}`);
+        }
         if (seedColdOpenStoryTracking(state, loadStoryArc(repos, scenario, state))) console.log(`[COLD-OPEN] story tracking seeded scenario=${scenarioId} role=${roleId}`);
         console.log(`[COLD-OPEN] role fields from live role: defining_moment=${state.effectiveDefiningMomentSource}${state.effectiveDefiningMoment?.id ? ` (${state.effectiveDefiningMoment.id})` : ''} closure=${state.effectiveClosureSource}`);
         req.body.state   = state;
@@ -1223,7 +1237,7 @@ export function createGameRouter(contentRepos, config = {}) {
       const {
         scenarioId, roleId, narrativeStyle, sessionId: clientSessionId,
         character_context, player_addition, active_hook, ttsEnabled,
-        onboardingFlow,
+        onboardingFlow, readingLevel,
       } = req.body;
       if (!scenarioId || !roleId) return res.status(400).json({ error: 'scenarioId and roleId are required.' });
       if (!isAllowedScenario(scenarioId)) return refuseScenario(res);
@@ -1318,6 +1332,13 @@ export function createGameRouter(contentRepos, config = {}) {
       if (active_hook)         initialState.active_hook       = active_hook;
       if (ttsEnabled !== undefined) initialState.ttsEnabled   = ttsEnabled;
       if (onboardingFlow)      initialState.onboardingFlow    = onboardingFlow;
+      // READING LEVELS: stored only when READING_LEVELS_ENABLED is on and the level is valid;
+      // enthusiast/blank/unknown/flag off leave no key at all.
+      const startLevel = normalizeReadingLevel(readingLevel);
+      if (startLevel) {
+        initialState.readingLevel = startLevel;
+        console.log(`[READING-LEVEL] start scenario=${scenarioId} role=${roleId} level=${startLevel}`);
+      }
 
       // Persist session so promptBuilder can read it; saveSession seeds npc_states on first save
       const sessionId = clientSessionId || randomUUID();
@@ -2551,7 +2572,7 @@ Do not open with the historical context. Open inside the character's body. Let t
 
   // ── Closing prose ──────────────────────────────────────────────────────────
   r.get('/closing-prose', async (req, res) => {
-    const { sessionId, roleId, endResult } = req.query;
+    const { sessionId, roleId, endResult, level: queryLevel } = req.query;
     if (!sessionId)       return res.status(400).json({ error: 'sessionId is required.' });
     if (!anthropicApiKey) return res.status(503).json({ error: 'ANTHROPIC_API_KEY is not configured.' });
 
@@ -2664,6 +2685,17 @@ Do not open with the historical context. Open inside the character's body. Let t
         '',
         narrativeTranscript,
       ].join('\n');
+    }
+
+    // READING LEVELS: the closing prose is written at the session's level (the saved session's,
+    // else the client's ?level= — e.g. after a restart lost the in-memory session). Epilogue,
+    // Historical Record, glossary and sources stay at the default. Flag off / no level: unchanged.
+    const closingLevelDirective = readingLevelClosingDirective(appData.getSession(sessionId)?.readingLevel ?? queryLevel);
+    if (closingLevelDirective) {
+      closingPrompt = `${closingPrompt}
+
+${closingLevelDirective}`;
+      console.log(`[READING-LEVEL] closing prose session=${sessionId} level=${normalizeReadingLevel(appData.getSession(sessionId)?.readingLevel ?? queryLevel)}`);
     }
 
     res.set({

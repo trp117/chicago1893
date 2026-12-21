@@ -40,6 +40,10 @@
   var roleId = CO.roleId;
   var content = null;
   var enc = encodeURIComponent;
+  // READING LEVELS: ?level= on the page URL. Sent only when present; the server ignores it
+  // unless READING_LEVELS_ENABLED is on (and serves the default cut when none is authored).
+  var READING_LEVEL = null;
+  try { READING_LEVEL = new URLSearchParams(location.search).get('level') || null; } catch (e) {}
 
   function el(tag, cls, text) {
     var e = document.createElement(tag);
@@ -105,7 +109,7 @@
   function enter() {
     document.getElementById('role-overlay').classList.add('hidden');
     showOverlayBlank();
-    return fetch('/game/api/cold-open?scenarioId=' + enc(scenario.id) + '&roleId=' + enc(roleId))
+    return fetch('/game/api/cold-open?scenarioId=' + enc(scenario.id) + '&roleId=' + enc(roleId) + (READING_LEVEL ? '&level=' + enc(READING_LEVEL) : ''))
       .then(function (resp) { if (!resp.ok) throw new Error('cold-open HTTP ' + resp.status); return resp.json(); })
       .then(function (data) {
         content = data;
@@ -456,6 +460,7 @@
       try {
         var body = JSON.parse(init.body);
         body.coldOpen = { scenarioId: scenario.id, roleId: roleId };
+        if (READING_LEVEL) body.coldOpen.level = READING_LEVEL;
         init = Object.assign({}, init, { body: JSON.stringify(body) });
         goLive();
       } catch (e) {}

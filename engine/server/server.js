@@ -23,6 +23,7 @@ import { SchemaValidator }      from '../services/SchemaValidator.js';
 import { checkSupabaseConnection, isSupabaseConnected, supabaseAuth, supabase as supabaseService } from '../../lib/supabase.js';
 import { SupabaseSessionStore } from '../../lib/SupabaseSessionStore.js';
 import { CLOSURE_BEATS_ENABLED, DEFINING_MOMENT_ENABLED } from '../services/PromptComposer.js';
+import { readingLevelsEnabled } from '../services/ReadingLevel.js';
 import { getScenarioVersions, restoreScenarioVersion } from '../../lib/scenarioStore.js';
 import { requireAdminAuth } from '../../lib/adminAuth.js';
 import { makeIsAllowedScenario, makeIsVisibleRole, demoPageGuard, readDemoBranding, readDemoVisibleRoles } from './demoMode.js';
@@ -55,6 +56,7 @@ const repos = {
 const DEMO_MODE      = process.env.DEMO_MODE === 'true';
 const DEMO_SCENARIOS = (process.env.DEMO_SCENARIOS || '').split(',').map(s => s.trim()).filter(Boolean);
 const isAllowedScenario = makeIsAllowedScenario({ demoMode: DEMO_MODE, demoScenarios: DEMO_SCENARIOS });
+console.log(`[READING-LEVEL] ${readingLevelsEnabled() ? 'ENABLED (high_school, fifth)' : 'disabled'}`);
 console.log(`[DEMO] mode ${DEMO_MODE ? 'ENABLED' : 'disabled'}${DEMO_MODE ? ` scenarios=${DEMO_SCENARIOS.join(',') || '(none)'}` : ''}`);
 if (DEMO_MODE && !DEMO_SCENARIOS.length) console.warn('[DEMO] DEMO_MODE is on but DEMO_SCENARIOS is empty — every scenario will be refused.');
 // DEMO_VISIBLE_ROLES (demoMode.js) — read only in demo mode; unset or empty = every role.
@@ -276,6 +278,8 @@ app.get('/health', (_, res) => {
     ...(READING_LAYOUT ? { readingLayout: true } : {}),
     // DEMO_VISIBLE_ROLES only. Absent otherwise.
     ...(HAS_VISIBLE_ROLES ? { visibleRoles: DEMO_VISIBLE_ROLES } : {}),
+    // READING_LEVELS_ENABLED only. Absent otherwise.
+    ...(readingLevelsEnabled() ? { readingLevels: true } : {}),
     uptime: process.uptime(),
   });
 });

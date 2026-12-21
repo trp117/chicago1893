@@ -3,6 +3,7 @@ import { stripUnverifiedTag } from './UnverifiedTag.js';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { knownAsLines } from './SpeakerNames.js';
+import { readingLevelTurnDirective } from './ReadingLevel.js';
 
 const __dirname  = path.dirname(fileURLToPath(import.meta.url));
 const promptsDir = path.resolve(__dirname, '../prompts');
@@ -2177,6 +2178,9 @@ export function composeTurnPrompt(state, playerInput, { scenario, characters, lo
     // forkFlags: the branch-flag values frozen when the fork was put — bookkeeping for the
     // debrief; the fork turn is told its branch by buildDefiningMomentInstruction.
     forkFlags: _forkFlags,
+    // READING LEVELS (ReadingLevel.js): reaches the model only as the directive appended at the
+    // end of the prompt, never as a bare key. Absent on every default session.
+    readingLevel: _readingLevel,
     ...stateRest
   } = state;
   // A clock session (gameData.storyClock, built by the router only when STORY_CLOCK_ENABLED and
@@ -2186,8 +2190,8 @@ export function composeTurnPrompt(state, playerInput, { scenario, characters, lo
     timeOfNight: storyClock?.timeLabel ?? timeToPeriodString(remainingMinutes, scenario.sessionTargetMinutes, scenario.sessionStartTime || null),
   };
 
-  return turnTemplate
-    .replace('{{PLAYER_ROLE_SECTION}}',    buildPlayerRoleSection(state, characters, playerRoles))
+  const composed = turnTemplate
+    .replace('{{PLAYER_ROLE_SECTION}}',   buildPlayerRoleSection(state, characters, playerRoles))
     .replace('{{STATE_JSON}}',             JSON.stringify(promptState))
     .replace('{{LOCATION_JSON}}',          JSON.stringify(slimLocation(location)))
     .replace('{{NPC_JSON}}',               JSON.stringify(relevantChars))
@@ -2222,4 +2226,10 @@ export function composeTurnPrompt(state, playerInput, { scenario, characters, lo
     .replace('{{CLOSING_INSTRUCTION}}',    buildClosingInstruction(state, scenario, storyArc))
     // The reversal guard sits RIGHT AFTER the input it answers ('' on every other turn).
     .replace('{{PLAYER_INPUT}}',           () => [resolvedInput, buildReversalGuardDirective(state, scenario, playerInput)].filter(Boolean).join('\n\n'));
+
+  // READING LEVEL — the last thing in the prompt, and only when READING_LEVELS_ENABLED is on and
+  // the session carries a valid level. Default/enthusiast/flag off: '' and the prompt is returned
+  // exactly as composed above.
+  const levelDirective = readingLevelTurnDirective(state);
+  return levelDirective ? `${composed}\n\n${levelDirective}` : composed;
 }

@@ -151,6 +151,9 @@ try {
   const content = {
     intro: display?.intro ?? { name: boot?.scenario?.title || scenarioId, place: 'PLACE', date: 'DATE', wide: 'WIDE LINE', role: role.name, character: 'CHARACTER LINE' },
     lean: display?.lean ?? { narrative: out.narrative, instruction: 'Your move — choose one, or write your own:', choices: out.choices },
+    // READING LEVELS: leveled cuts ride along from --display ({ levels: { high_school, fifth } }).
+    // Absent from --display = absent from the row — a re-bake REPLACES content, so include them.
+    ...(display?.levels ? { levels: display.levels } : {}),
     baked: {
       state: done.nextState,
       output: { narrative: out.narrative, sensory_opening: out.sensory_opening ?? null, choices: out.choices, location: out.location ?? null, scene: out.scene ?? null, npcMoments: out.npcMoments ?? [] },

@@ -82,6 +82,7 @@ const SUITE = [
   ['narrative style: Focused lock (jsdom)', 'narrative-style-lock.test.mjs'],
   ['restore: snapshot-base version guard',  'restore-guard.test.mjs'],
   ['[UNVERIFIED] tag: strip + publish gate', 'unverified-tag.test.mjs'],
+  ['READING_LEVELS: flag gate, byte-identical default, directive last', 'reading-level.test.mjs'],
 ];
 
 const results = [];

@@ -911,6 +911,10 @@ li { margin-bottom: 8px; }
 const urlParams   = new URLSearchParams(location.search);
 const SCENARIO_ID = urlParams.get('scenarioId');
 const API_BASE    = '/game/api';
+// READING LEVELS (first cut): ?level=high_school|fifth. Sent with /start and closing prose only
+// when present; the server ignores it unless READING_LEVELS_ENABLED is on. Absent = today's requests.
+const READING_LEVEL = urlParams.get('level') || null;
+const READING_LEVEL_BODY = READING_LEVEL ? { readingLevel: READING_LEVEL } : {};
 
 const worldIntroKey = `world-intro-shown-${SCENARIO_ID}`;
 function hasSeenWorldIntro()  { return sessionStorage.getItem(worldIntroKey) === 'true'; }
@@ -1850,6 +1854,9 @@ function showClosingScreen(endState, sessionId) {
   const cpParams = new URLSearchParams({ sessionId });
   if (currentRoleId) cpParams.set('roleId', currentRoleId);
   if (endState?.result) cpParams.set('endResult', endState.result);
+  // READING LEVELS: the page's ?level=, read here so this function stands alone.
+  const cpLevel = new URLSearchParams(location.search).get('level');
+  if (cpLevel) cpParams.set('level', cpLevel);
 
   fetch(`${API_BASE}/closing-prose?${cpParams}`, { signal: controller.signal })
     .then(async resp => {
@@ -2407,6 +2414,7 @@ function showRoleSelection() {
           player_addition:   null,
           active_hook:       activeHook,
           ttsEnabled,
+          ...READING_LEVEL_BODY,
         }),
       }),
     };
@@ -2754,6 +2762,7 @@ function renderStreamlinedScreen1() {
             active_hook:       activeHook,
             ttsEnabled,
             onboardingFlow:    'streamlined',
+            ...READING_LEVEL_BODY,
           }),
         }),
       };
@@ -3202,6 +3211,7 @@ async function startGame(roleId, narrativeStyle, briefingContext = {}) {
             active_hook:       briefingContext.active_hook       || null,
             ttsEnabled,
             onboardingFlow:    USE_STREAMLINED_ONBOARDING ? 'streamlined' : 'standard',
+            ...READING_LEVEL_BODY,
           }),
         });
     warmStart = null;
