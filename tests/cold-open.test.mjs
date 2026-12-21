@@ -558,6 +558,51 @@ try {
     vp.win.close();
   }
 
+  // C15 — READING LEVELS: content.levels.fifth served and handed off only with the flag on.
+  {
+    const RL = await import(`${ROOT}/engine/services/ReadingLevel.js`);
+    const FIFTH = 'The ramp drops. The water is red.\n\n*A man up the beach yells for a medic.*';
+    const lvRows = [await row(ROLE_ID, bakedMedic, { levels: { fifth: { narrative: FIFTH, instruction: 'What do you do?', choices: ['Crawl to the man', 'Call for help'] } } })];
+    const lvRuntime = CO.createColdOpenRuntime({
+      config: cfg,
+      store: CO.createColdOpenStore({ fetchRows: async sid => lvRows.filter(r => r.scenario_id === sid) }),
+      fingerprintFor: (s, r, st) => coldOpenFingerprintFor(repos, s, r, st),
+    });
+    const lvBase = await listen(express().use(express.json({ limit: '10mb' })).use('/game/api', createGameRouter(repos, { ...routerCfg, coldOpen: lvRuntime, demoStore: createMemoryDemoStore() })));
+    const getCo = q => realFetch(`${lvBase}/game/api/cold-open?scenarioId=${SCENARIO_ID}&roleId=${ROLE_ID}${q}`).then(r => r.json());
+    const first = level => { reply = TURN; return post(lvBase, '/game/api/turn', { playerInput: 'Crawl to the man', sessionId: crypto.randomUUID(), state: {}, coldOpen: { scenarioId: SCENARIO_ID, roleId: ROLE_ID, ...(level ? { level } : {}) } }); };
+    const prev = process.env.READING_LEVELS_ENABLED;
+    try {
+      delete process.env.READING_LEVELS_ENABLED;
+      check('levels, flag OFF: ?level=fifth serves the default lean cut', (await getCo('&level=fifth')).narrative === LEAN);
+      let n0 = model.story.length;
+      const offT = await first('fifth');
+      const offMsgs = model.story[n0].messages;
+      check('levels, flag OFF: first turn seeds the lean cut, no directive, no readingLevel in state', offMsgs[1].content === LEAN && !offMsgs.at(-1).content.includes('READING LEVEL') && !('readingLevel' in offT.done.nextState));
+
+      process.env.READING_LEVELS_ENABLED = 'true';
+      const onCo = await getCo('&level=fifth');
+      check('levels, flag ON: ?level=fifth serves content.levels.fifth', onCo.narrative === FIFTH && onCo.choices.length === 2 && onCo.instruction === 'What do you do?');
+      check('levels, flag ON: no ?level= serves the lean cut', (await getCo('')).narrative === LEAN);
+      check('levels, flag ON: ?level=high_school (not authored) serves the lean cut', (await getCo('&level=high_school')).narrative === LEAN);
+      n0 = model.story.length;
+      const onT = await first('fifth');
+      const onMsgs = model.story[n0].messages;
+      check('levels, flag ON: first turn seeds the FIFTH cut the player read', onMsgs[1].content === FIFTH);
+      check('levels, flag ON: the prompt ends with the elementary directive, no readingLevel key in it', onMsgs.at(-1).content.endsWith(RL.READING_LEVEL_TURN_DIRECTIVES.fifth) && !onMsgs.at(-1).content.includes('"readingLevel"'));
+      check('levels, flag ON: the session carries readingLevel=fifth', onT.done?.nextState.readingLevel === 'fifth');
+      n0 = model.story.length;
+      reply = TURN;
+      const next = await post(lvBase, '/game/api/turn', { playerInput: 'Keep going', sessionId: crypto.randomUUID(), state: onT.done.nextState });
+      check('levels, flag ON: the next ordinary turn is leveled too', !!next.done && model.story[n0].messages.at(-1).content.endsWith(RL.READING_LEVEL_TURN_DIRECTIVES.fifth));
+      n0 = model.story.length;
+      const plainT = await first(null);
+      check('levels, flag ON: a first turn with no level is unleveled (lean seed, no directive, no key)', model.story[n0].messages[1].content === LEAN && !model.story[n0].messages.at(-1).content.includes('READING LEVEL') && !('readingLevel' in plainT.done.nextState));
+    } finally {
+      if (prev == null) delete process.env.READING_LEVELS_ENABLED; else process.env.READING_LEVELS_ENABLED = prev;
+    }
+  }
+
   // ── Part D: server boots ───────────────────────────────────────────────────
   console.log('\nPart D — server boots: /, /moments, /health, fail-safes');
   const MANIFEST = JSON.parse(fs.readFileSync(p('tests/fixtures/cold-open-baseline/manifest.json'), 'utf8'));
