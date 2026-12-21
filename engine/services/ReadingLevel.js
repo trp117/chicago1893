@@ -23,8 +23,8 @@ export const READING_LEVEL_TURN_DIRECTIVES = Object.freeze({
 // count SUPERSEDES the default "2-3 sentences" (gameRouter's /closing-prose swaps that line out),
 // so a short-sentence closing keeps the default's weight instead of coming out thin.
 export const READING_LEVEL_CLOSING_DIRECTIVES = Object.freeze({
-  high_school: 'READING LEVEL — HIGH SCHOOL (about U.S. grade 8–9), CLOSING PROSE. Write the closing in clear, direct sentences, most 10 to 18 words, varied in length. Keep it a full closing paragraph with the same weight as the default — about 3 to 5 sentences. Common, concrete words. Keep every period and military term; do not define or explain them. Do not add, drop, or change any fact.',
-  fifth: 'READING LEVEL — ELEMENTARY (about U.S. grade 4–5), CLOSING PROSE. Write the closing in short, plain sentences, most 6 to 12 words, common everyday words, present tense and second person. Keep it a full, resonant final paragraph with the same weight as the default — use about 4 to 6 short sentences rather than 2 to 3, so it does not come out thin. Keep period and military terms; do not define or explain them. Handle danger and casualties gently. Do not add, drop, or change any fact.',
+  high_school: 'READING LEVEL — HIGH SCHOOL (about U.S. grade 8–9), CLOSING PROSE. Write the closing as 4 to 6 clear sentences. Keep EVERY sentence under 18 words; vary the length. Common, concrete words. Keep every period and military term; do not define or explain them. Do not add, drop, or change any fact.',
+  fifth: 'READING LEVEL — ELEMENTARY (about U.S. grade 4–5), CLOSING PROSE. Write the closing as 6 to 8 short, plain sentences, most 6 to 12 words, common everyday words, present tense and second person. Make it a full, resonant final paragraph, not thin. Keep period and military terms; do not define them. Handle danger and casualties gently. Do not add, drop, or change any fact.',
 });
 
 export function readingLevelsEnabled(env = process.env) {
