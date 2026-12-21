@@ -19,11 +19,12 @@ export const READING_LEVEL_TURN_DIRECTIVES = Object.freeze({
   fifth: 'READING LEVEL — ELEMENTARY (about U.S. grade 4-5). Write the narration in short, plain sentences. Keep MOST sentences between 6 and 12 words, and vary the length so it does not read as a choppy list. Use common everyday words. Keep period and military terms, but use the simplest true wording and let the action make them clear — never stop to define or explain a word. Keep present tense, second person, concrete sensory detail, and the stakes. Keep the usual amount of narration for the turn; do not make the turn shorter. Handle danger and casualties gently: the threat is real, but do not describe wounds or death graphically. Do not add, drop, or change any fact. The JSON output format is unchanged.',
 });
 
-// The closing prose is 2-3 sentences of plain text (no JSON, no turn length), so it gets the same
-// level rules without the turn-only clauses.
+// The closing prose (the user's wording, 2026-12-21). For a leveled session the level's sentence
+// count SUPERSEDES the default "2-3 sentences" (gameRouter's /closing-prose swaps that line out),
+// so a short-sentence closing keeps the default's weight instead of coming out thin.
 export const READING_LEVEL_CLOSING_DIRECTIVES = Object.freeze({
-  high_school: 'READING LEVEL — HIGH SCHOOL (about U.S. grade 8-9). Write these sentences clearly and directly. Keep MOST sentences between 10 and 18 words. Use common, concrete words. Keep every period and military term; do not define or explain them. Keep second person, present tense, and the physical image. Do not add, drop, or change any fact.',
-  fifth: 'READING LEVEL — ELEMENTARY (about U.S. grade 4-5). Write these sentences short and plain. Keep MOST sentences between 6 and 12 words. Use common everyday words. Keep period and military terms in their simplest true wording; never stop to define or explain a word. Keep second person, present tense, and the physical image. Handle danger and casualties gently: do not describe wounds or death graphically. Do not add, drop, or change any fact.',
+  high_school: 'READING LEVEL — HIGH SCHOOL (about U.S. grade 8–9), CLOSING PROSE. Write the closing in clear, direct sentences, most 10 to 18 words, varied in length. Keep it a full closing paragraph with the same weight as the default — about 3 to 5 sentences. Common, concrete words. Keep every period and military term; do not define or explain them. Do not add, drop, or change any fact.',
+  fifth: 'READING LEVEL — ELEMENTARY (about U.S. grade 4–5), CLOSING PROSE. Write the closing in short, plain sentences, most 6 to 12 words, common everyday words, present tense and second person. Keep it a full, resonant final paragraph with the same weight as the default — use about 4 to 6 short sentences rather than 2 to 3, so it does not come out thin. Keep period and military terms; do not define or explain them. Handle danger and casualties gently. Do not add, drop, or change any fact.',
 });
 
 export function readingLevelsEnabled(env = process.env) {

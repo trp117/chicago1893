@@ -570,15 +570,25 @@ try {
     });
     const lvBase = await listen(express().use(express.json({ limit: '10mb' })).use('/game/api', createGameRouter(repos, { ...routerCfg, coldOpen: lvRuntime, demoStore: createMemoryDemoStore() })));
     const getCo = q => realFetch(`${lvBase}/game/api/cold-open?scenarioId=${SCENARIO_ID}&roleId=${ROLE_ID}${q}`).then(r => r.json());
-    const first = level => { reply = TURN; return post(lvBase, '/game/api/turn', { playerInput: 'Crawl to the man', sessionId: crypto.randomUUID(), state: {}, coldOpen: { scenarioId: SCENARIO_ID, roleId: ROLE_ID, ...(level ? { level } : {}) } }); };
+    const first = (level, sid = crypto.randomUUID()) => { reply = TURN; return post(lvBase, '/game/api/turn', { playerInput: 'Crawl to the man', sessionId: sid, state: {}, coldOpen: { scenarioId: SCENARIO_ID, roleId: ROLE_ID, ...(level ? { level } : {}) } }); };
+    // The closing-prose prompt the model is handed for a session (scripted reply; epilogue may fail — not checked here).
+    const closingPromptFor = async (sid, q = '') => {
+      const n = model.story.length; reply = 'You hold the line.';
+      await realFetch(`${lvBase}/game/api/closing-prose?sessionId=${sid}&roleId=${ROLE_ID}${q}`).then(r => r.text());
+      return model.story[n]?.messages?.[0]?.content || '';
+    };
+    const DEFAULT_LEN = 'write 2-3 sentences of closing interior prose for this character.';
     const prev = process.env.READING_LEVELS_ENABLED;
     try {
       delete process.env.READING_LEVELS_ENABLED;
       check('levels, flag OFF: ?level=fifth serves the default lean cut', (await getCo('&level=fifth')).narrative === LEAN);
       let n0 = model.story.length;
-      const offT = await first('fifth');
+      const offSid = crypto.randomUUID();
+      const offT = await first('fifth', offSid);
       const offMsgs = model.story[n0].messages;
       check('levels, flag OFF: first turn seeds the lean cut, no directive, no readingLevel in state', offMsgs[1].content === LEAN && !offMsgs.at(-1).content.includes('READING LEVEL') && !('readingLevel' in offT.done.nextState));
+      const offClose = await closingPromptFor(offSid, '&level=fifth');
+      check('levels, flag OFF: closing prompt keeps "2-3 sentences", no level directive (even with ?level=fifth)', offClose.includes(DEFAULT_LEN) && !offClose.includes('READING LEVEL'));
 
       process.env.READING_LEVELS_ENABLED = 'true';
       const onCo = await getCo('&level=fifth');
@@ -586,7 +596,8 @@ try {
       check('levels, flag ON: no ?level= serves the lean cut', (await getCo('')).narrative === LEAN);
       check('levels, flag ON: ?level=high_school (not authored) serves the lean cut', (await getCo('&level=high_school')).narrative === LEAN);
       n0 = model.story.length;
-      const onT = await first('fifth');
+      const onSid = crypto.randomUUID();
+      const onT = await first('fifth', onSid);
       const onMsgs = model.story[n0].messages;
       check('levels, flag ON: first turn seeds the FIFTH cut the player read', onMsgs[1].content === FIFTH);
       check('levels, flag ON: the prompt ends with the elementary directive, no readingLevel key in it', onMsgs.at(-1).content.endsWith(RL.READING_LEVEL_TURN_DIRECTIVES.fifth) && !onMsgs.at(-1).content.includes('"readingLevel"'));
@@ -596,8 +607,15 @@ try {
       const next = await post(lvBase, '/game/api/turn', { playerInput: 'Keep going', sessionId: crypto.randomUUID(), state: onT.done.nextState });
       check('levels, flag ON: the next ordinary turn is leveled too', !!next.done && model.story[n0].messages.at(-1).content.endsWith(RL.READING_LEVEL_TURN_DIRECTIVES.fifth));
       n0 = model.story.length;
-      const plainT = await first(null);
+      const onClose = await closingPromptFor(onSid);
+      check('levels, flag ON: closing prompt ends with the elementary CLOSING directive', onClose.endsWith(RL.READING_LEVEL_CLOSING_DIRECTIVES.fifth));
+      check('levels, flag ON: …and the level sentence count supersedes "2-3 sentences"', !onClose.includes('2-3 sentences of closing') && onClose.includes('replaces the usual 2-3 sentences'));
+      const plainSid = crypto.randomUUID();
+      n0 = model.story.length;
+      const plainT = await first(null, plainSid);
       check('levels, flag ON: a first turn with no level is unleveled (lean seed, no directive, no key)', model.story[n0].messages[1].content === LEAN && !model.story[n0].messages.at(-1).content.includes('READING LEVEL') && !('readingLevel' in plainT.done.nextState));
+      const plainClose = await closingPromptFor(plainSid);
+      check('levels, flag ON: an unleveled session closing prompt is the default ("2-3 sentences", no directive)', plainClose.includes(DEFAULT_LEN) && !plainClose.includes('READING LEVEL'));
     } finally {
       if (prev == null) delete process.env.READING_LEVELS_ENABLED; else process.env.READING_LEVELS_ENABLED = prev;
     }

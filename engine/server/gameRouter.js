@@ -2639,6 +2639,17 @@ Do not open with the historical context. Open inside the character's body. Let t
         + ` -> closing prose path ${useStructured ? 'CHANGED to notes-guided' : 'unchanged (transcript)'}`);
     }
 
+    // READING LEVELS: the closing prose is written at the session's level (the saved session's,
+    // else the client's ?level= — e.g. after a restart lost the in-memory session). For a leveled
+    // session the level's own sentence count SUPERSEDES the default "2-3 sentences" (the closing
+    // keeps its weight at shorter sentences); the directive goes last. Epilogue, Historical Record,
+    // glossary and sources stay at the default. Flag off / no level: the prompt is unchanged.
+    const closingLevel          = normalizeReadingLevel(appData.getSession(sessionId)?.readingLevel ?? queryLevel);
+    const closingLevelDirective = readingLevelClosingDirective(closingLevel);
+    const closingLength         = closingLevel
+      ? 'a closing paragraph of interior prose (its sentence count and sentence length are set by the READING LEVEL instruction at the end, which replaces the usual 2-3 sentences)'
+      : '2-3 sentences of closing interior prose';
+
     let closingPrompt;
 
     if (useStructured) {
@@ -2656,7 +2667,7 @@ Do not open with the historical context. Open inside the character's body. Let t
         'SESSION TRANSCRIPT (final 2000 characters):',
         narrativeTranscript.slice(-2000),
         '',
-        'Write 2-3 sentences of closing interior prose for this character.',
+        `Write ${closingLength} for this character.`,
         'Ground it in the specific ending notes above — what happened, who was there, what it cost.',
         'Write in the same voice and tense as the session transcript.',
         'POINT OF VIEW: Write in SECOND PERSON — "you", "your". The player character is addressed as "you" and is never named and never "he", "she", or "they". Other characters are named and take third person normally. This is fixed: write second person even if the transcript reads otherwise.',
@@ -2670,7 +2681,7 @@ Do not open with the historical context. Open inside the character's body. Let t
       ].join('\n');
     } else {
       closingPrompt = [
-        'Based on the session transcript below, write 2-3 sentences of closing interior prose for this character.',
+        `Based on the session transcript below, write ${closingLength} for this character.`,
         'This is not a summary of events.',
         'Write in the same voice and tense as the session.',
         'POINT OF VIEW: Write in SECOND PERSON — "you", "your". The player character is addressed as "you" and is never named and never "he", "she", or "they". Other characters are named and take third person normally. This is fixed: write second person even if the transcript reads otherwise.',
@@ -2687,15 +2698,11 @@ Do not open with the historical context. Open inside the character's body. Let t
       ].join('\n');
     }
 
-    // READING LEVELS: the closing prose is written at the session's level (the saved session's,
-    // else the client's ?level= — e.g. after a restart lost the in-memory session). Epilogue,
-    // Historical Record, glossary and sources stay at the default. Flag off / no level: unchanged.
-    const closingLevelDirective = readingLevelClosingDirective(appData.getSession(sessionId)?.readingLevel ?? queryLevel);
     if (closingLevelDirective) {
       closingPrompt = `${closingPrompt}
 
 ${closingLevelDirective}`;
-      console.log(`[READING-LEVEL] closing prose session=${sessionId} level=${normalizeReadingLevel(appData.getSession(sessionId)?.readingLevel ?? queryLevel)}`);
+      console.log(`[READING-LEVEL] closing prose session=${sessionId} level=${closingLevel}`);
     }
 
     res.set({
