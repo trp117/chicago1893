@@ -14,11 +14,22 @@ export const DEFAULT_READING_LEVEL = 'high_school';
 // 'enthusiast' is the default prose: it appears in ?level= so the choice is explicit there, but
 // the server is sent no level for it.
 const NO_LEVEL = 'enthusiast';
-export const READING_LEVEL_OPTIONS = [
-  { value: 'fifth',       label: 'Simpler' },
-  { value: 'high_school', label: 'Standard' },
-  { value: NO_LEVEL,      label: 'Advanced' },
-];
+const VALUES = ['fifth', 'high_school', NO_LEVEL];
+
+// What the options are called. READING_LEVEL_LABELS picks the set ('grades' | 'accessibility');
+// unset or unknown → DEFAULT_LABEL_SET. Display text only: the values above never change.
+// Advanced carries no grade in either set: the default prose reads above grade 12.
+export const READING_LEVEL_LABELS = {
+  grades:        { fifth: 'Grades 4–5', high_school: 'Grades 8–9', [NO_LEVEL]: 'Advanced' },
+  accessibility: { fifth: 'Simpler',    high_school: 'Standard',   [NO_LEVEL]: 'Advanced' },
+};
+export const DEFAULT_LABEL_SET = 'grades';
+
+export function readingLevelOptions(env = process.env) {
+  const set = (env.READING_LEVEL_LABELS || '').trim().toLowerCase();
+  const labels = READING_LEVEL_LABELS[Object.hasOwn(READING_LEVEL_LABELS, set) ? set : DEFAULT_LABEL_SET];
+  return VALUES.map(value => ({ value, label: labels[value] }));
+}
 
 const DEMO_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../demo');
 const read = f => fs.readFileSync(path.join(DEMO_DIR, f), 'utf8');
@@ -26,7 +37,7 @@ const read = f => fs.readFileSync(path.join(DEMO_DIR, f), 'utf8');
 const beforeTag = (html, at, add) => at === -1 ? html + add : html.slice(0, at) + add + html.slice(at);
 
 export function injectReadingLevelPicker(html) {
-  const config = { options: READING_LEVEL_OPTIONS, defaultLevel: DEFAULT_READING_LEVEL, noLevel: NO_LEVEL };
+  const config = { options: readingLevelOptions(), defaultLevel: DEFAULT_READING_LEVEL, noLevel: NO_LEVEL };
   const head = `<style id="reading-level-css">${read('reading-level-picker.css')}</style>
 <script id="reading-level-boot">window.__READING_LEVEL_CONFIG__ = ${JSON.stringify(config)};
 ${read('reading-level-boot.js')}</script>
@@ -37,7 +48,7 @@ ${read('reading-level-boot.js')}</script>
 
 // The card grid has no control, but a ?level= on its URL is kept for the story chosen from it.
 export function injectReadingLevelCarry(html) {
-  const values = JSON.stringify(READING_LEVEL_OPTIONS.map(o => o.value));
+  const values = JSON.stringify(VALUES);
   return beforeTag(html, html.lastIndexOf('</body>'), `<script id="reading-level-carry">(function () {
   try {
     var l = (new URLSearchParams(location.search).get('level') || '').trim().toLowerCase();

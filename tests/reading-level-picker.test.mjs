@@ -32,9 +32,12 @@ const RP = await import(`${ROOT}/engine/server/readingLevelPicker.js`);
 const RL = await import(`${ROOT}/engine/services/ReadingLevel.js`);
 
 console.log('\nCONFIG');
-check('three options, in order, with the agreed labels', JSON.stringify(RP.READING_LEVEL_OPTIONS) === JSON.stringify([
-  { value: 'fifth', label: 'Simpler' }, { value: 'high_school', label: 'Standard' }, { value: 'enthusiast', label: 'Advanced' }]));
-check('the configured default is one of the options', RP.READING_LEVEL_OPTIONS.some(o => o.value === RP.DEFAULT_READING_LEVEL));
+delete process.env.READING_LEVEL_LABELS;   // the page tests below use the default set
+const optionsAre = (env, labels) => JSON.stringify(RP.readingLevelOptions(env)) === JSON.stringify(['fifth', 'high_school', 'enthusiast'].map((value, i) => ({ value, label: labels[i] })));
+const GRADES = ['Grades 4–5', 'Grades 8–9', 'Advanced'], ACCESS = ['Simpler', 'Standard', 'Advanced'];
+check('labels: grade set by default, for "grades" and for an unknown name', [undefined, '', 'grades', 'nonsense', 'constructor'].every(v => optionsAre({ READING_LEVEL_LABELS: v }, GRADES)));
+check('labels: READING_LEVEL_LABELS=accessibility → Simpler / Standard / Advanced, same values', optionsAre({ READING_LEVEL_LABELS: 'accessibility' }, ACCESS) && optionsAre({ READING_LEVEL_LABELS: ' Accessibility ' }, ACCESS));
+check('the configured default is Standard / Grades 8–9 (high_school)', RP.DEFAULT_READING_LEVEL === 'high_school');
 check('Simpler and Standard are the engine\'s levels; Advanced is no level', RL.READING_LEVEL_IDS.slice().sort().join() === 'fifth,high_school'
   && RL.normalizeReadingLevel('enthusiast', { READING_LEVELS_ENABLED: 'true' }) === null);
 const DEFAULT = RP.DEFAULT_READING_LEVEL;
@@ -112,7 +115,7 @@ try {
   console.log('\nOFF — nothing rendered, nothing changed');
   for (const url of ['/', '/?level=fifth', `/?scenarioId=${SCENARIO_ID}`, `/game?scenarioId=${SCENARIO_ID}&roleId=${ROLE_ID}&level=fifth`, '/moments', '/?scenarioId=unbaked_s&level=fifth']) {
     const a = await page(plain, url), b = await page(offSite, url);
-    check(`${url}: identical, no picker`, JSON.stringify(a) === JSON.stringify(b) && !/reading-level-(boot|js|css|carry)|level-gate|Simpler/.test(b.text));
+    check(`${url}: identical, no picker`, JSON.stringify(a) === JSON.stringify(b) && !/reading-level-(boot|js|css|carry)|level-gate|Grades 4/.test(b.text));
   }
   check('the redirect to a normal start is as before', (await page(offSite, '/?scenarioId=unbaked_s&level=fifth')).location === '/game?scenarioId=unbaked_s');
 
@@ -182,7 +185,7 @@ try {
     check('the gate is up before the cold open: nothing but the scenario fetched', !!gate && pg.log.urls.every(u => u.startsWith('/game/api/bootstrap')), pg.log.urls.join(' '));
     check('it is visible while the page behind is still blacked out', pg.d.documentElement.classList.contains('co-pending') && pg.w.getComputedStyle(gate).visibility === 'visible');
     check('it is a named dialog with a labelled select', gate.getAttribute('role') === 'dialog' && !!pg.d.getElementById(gate.getAttribute('aria-labelledby')).textContent && /^Reading level/.test(pg.select().labels[0].textContent));
-    check('options: Simpler / Standard / Advanced', [...pg.select().options].map(o => o.textContent).join() === 'Simpler,Standard,Advanced');
+    check('options: Grades 4–5 / Grades 8–9 / Advanced', JSON.stringify([...pg.select().options].map(o => o.textContent)) === JSON.stringify(GRADES));
     check(`the default is preselected and in the URL (${DEFAULT})`, pg.select().value === DEFAULT && pg.urlLevel() === DEFAULT);
     check('the page behind is inert', pg.d.getElementById('co-overlay').hasAttribute('inert'));
     pg.select().dispatchEvent(new pg.w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
