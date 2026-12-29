@@ -108,6 +108,7 @@ if (DEMO_MODE) {
     cacheControl: 'public, max-age=300, must-revalidate',
     ...(COLD_OPEN ? { coldOpen: COLD_OPEN } : {}),
     ...(READING_LAYOUT ? { readingLayout: true } : {}),
+    ...(readingLevelsEnabled() ? { readingLevels: true } : {}),
   }));
 }
 app.use(express.static(publicDir, { maxAge: '5m' }));

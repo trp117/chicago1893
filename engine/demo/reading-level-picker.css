@@ -1,0 +1,17 @@
+/* READING LEVEL picker — injected with reading-level-picker.js, only when READING_LEVELS_ENABLED is on. */
+#level-gate { position: fixed; inset: 0; z-index: 9100; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 28px; padding: 24px 16px; background: #050504; color: #ECE3D2; text-align: center; overflow-y: auto; }
+/* cold-open.css hides everything but its own overlay until the scene is built. */
+html.co-pending body > #level-gate#level-gate { visibility: visible !important; }
+#level-gate .level-title { margin: 0; max-width: 34rem; font-family: Georgia, 'Times New Roman', serif; font-weight: normal;
+  font-size: clamp(1.9rem, 7.4vw, 3rem); line-height: 1.15; }
+
+.level-control { display: inline-flex; align-items: center; gap: 12px; cursor: pointer; }
+.level-label { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 0.95rem; color: #d9cfbd; }
+.level-select { min-height: 44px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--demo-accent, #d6a64c);
+  background: #1b1812; color: #ECE3D2; font: inherit; font-size: 1rem; cursor: pointer; color-scheme: dark; }
+.level-begin { min-height: 44px; padding: 10px 32px; border-radius: 10px; border: 1px solid var(--demo-accent, #d6a64c);
+  background: var(--demo-accent, #d6a64c); color: #1a150c; font-family: Georgia, 'Times New Roman', serif; font-size: 1.05rem; cursor: pointer; }
+.level-select:focus-visible, .level-begin:focus-visible { outline: 2px solid #ECE3D2; outline-offset: 3px; }
+/* Direct start: its own line above Begin. */
+.ds-actions .level-control { flex-basis: 100%; }

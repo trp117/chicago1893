@@ -11,6 +11,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { injectReadingLayoutIntoGameHtml, readingLayoutFiles, injectDirectStartIntoGameHtml, directStartFiles } from './readingLayout.js';
+import { injectReadingLevelPicker, injectReadingLevelCarry } from './readingLevelPicker.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const DEMO_DIR = path.resolve(HERE, '../demo');
@@ -266,10 +267,16 @@ export function injectColdOpenIntoLanding(html, readyScenarioIds) {
 // /game and the cold-open page also carry the reading layout (readingLayout.js), and /game's
 // own entry is the direct start (direct-start.js) instead of the native role/character overlays.
 //
+// readingLevels (READING_LEVELS_ENABLED only; false otherwise, and then nothing below changes):
+// the cold-open page and the direct start also carry the reading-level picker
+// (readingLevelPicker.js), and a ?level= survives the card grid and the redirect to /game.
+//
 // coldOpen (DEMO_COLD_OPEN only; omitted otherwise, and then nothing below changes): the
 // runtime from coldOpen.js. With it, / is the cold-open entry when the featured role has a
 // ready row — and the card landing on any failure — and /moments is the card landing.
-export function demoPageGuard({ gameHtmlPath, landingPath = DEMO_LANDING_PATH, branding = DEMO_BRANDING_DEFAULTS, ogImagePath = demoOgImagePath(branding), cacheControl, onLandingView = null, coldOpen = null, readingLayout = false }) {
+export function demoPageGuard({ gameHtmlPath, landingPath = DEMO_LANDING_PATH, branding = DEMO_BRANDING_DEFAULTS, ogImagePath = demoOgImagePath(branding), cacheControl, onLandingView = null, coldOpen = null, readingLayout = false, readingLevels = false }) {
+  const withPicker = html => readingLevels ? injectReadingLevelPicker(html) : html;
+  const withCarry  = html => readingLevels ? injectReadingLevelCarry(html) : html;
   const withLayout = html => readingLayout ? injectReadingLayoutIntoGameHtml(html, readingLayoutFiles()) : html;
   // /moments: the card landing, with cards for scenarios that have a ready cold open pointed at
   // that open (/?scenarioId=<id>) instead of the normal start. If the ready list cannot be read,
@@ -280,7 +287,7 @@ export function demoPageGuard({ gameHtmlPath, landingPath = DEMO_LANDING_PATH, b
     let ready = [];
     try { ready = await coldOpen.readyScenarios(); } catch {}
     res.set('Cache-Control', 'no-store');
-    res.type('html').send(ready.length ? injectColdOpenIntoLanding(html, ready) : html);
+    res.type('html').send(withCarry(ready.length ? injectColdOpenIntoLanding(html, ready) : html));
   };
   const countView = req => {
     if (onLandingView && req.method === 'GET' && !isBotUserAgent(req.get('user-agent'))) countLandingView(onLandingView);
@@ -294,13 +301,16 @@ export function demoPageGuard({ gameHtmlPath, landingPath = DEMO_LANDING_PATH, b
       const q = typeof req.query.scenarioId === 'string' ? req.query.scenarioId : null;
       const r = typeof req.query.roleId === 'string' ? req.query.roleId : null;
       const pick = await coldOpen.entryFor(q, r);
-      if (pick?.redirect) return res.redirect(302, pick.redirect);
+      if (pick?.redirect) {
+        const level = readingLevels && typeof req.query.level === 'string' ? `&level=${encodeURIComponent(req.query.level)}` : '';
+        return res.redirect(302, pick.redirect + level);
+      }
       if (pick?.row) {
         const html = injectDemoIntoGameHtml(fs.readFileSync(gameHtmlPath, 'utf8'));
-        page = withLayout(injectColdOpenIntoGameHtml(html, {
+        page = withPicker(withLayout(injectColdOpenIntoGameHtml(html, {
           scenarioId: pick.scenarioId, roleId: pick.roleId,
           timings: coldOpen.timings, historyUser: coldOpen.historyUser,
-        }, { css: fs.readFileSync(COLD_OPEN_CSS_PATH, 'utf8'), js: fs.readFileSync(COLD_OPEN_JS_PATH, 'utf8') }));
+        }, { css: fs.readFileSync(COLD_OPEN_CSS_PATH, 'utf8'), js: fs.readFileSync(COLD_OPEN_JS_PATH, 'utf8') })));
       }
     } catch (e) {
       console.warn(`[COLD-OPEN] entry failed, serving the landing: ${e?.message || e}`);
@@ -329,7 +339,7 @@ export function demoPageGuard({ gameHtmlPath, landingPath = DEMO_LANDING_PATH, b
       let html;
       try { html = fs.readFileSync(landingPath, 'utf8'); } catch (e) { return next(e); }
       res.set('Cache-Control', cacheControl);
-      res.type('html').send(renderDemoLanding(html, branding));
+      res.type('html').send(withCarry(renderDemoLanding(html, branding)));
       if (onLandingView && req.method === 'GET' && !isBotUserAgent(req.get('user-agent'))) countLandingView(onLandingView);
       return;
     }
@@ -346,7 +356,7 @@ export function demoPageGuard({ gameHtmlPath, landingPath = DEMO_LANDING_PATH, b
       res.set('Cache-Control', cacheControl);
       if (!readingLayout) return res.type('html').send(injectDemoIntoGameHtml(html));
       let page;
-      try { page = withLayout(injectDirectStartIntoGameHtml(injectDemoIntoGameHtml(html), { coldOpen: !!coldOpen }, directStartFiles())); } catch (e) { return next(e); }
+      try { page = withPicker(withLayout(injectDirectStartIntoGameHtml(injectDemoIntoGameHtml(html), { coldOpen: !!coldOpen }, directStartFiles()))); } catch (e) { return next(e); }
       return res.type('html').send(page);
     }
     return next();

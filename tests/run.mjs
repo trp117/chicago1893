@@ -83,6 +83,7 @@ const SUITE = [
   ['restore: snapshot-base version guard',  'restore-guard.test.mjs'],
   ['[UNVERIFIED] tag: strip + publish gate', 'unverified-tag.test.mjs'],
   ['READING_LEVELS: flag gate, byte-identical default, directive last', 'reading-level.test.mjs'],
+  ['READING_LEVELS: entry-screen picker (jsdom, real router)', 'reading-level-picker.test.mjs'],
 ];
 
 const results = [];
