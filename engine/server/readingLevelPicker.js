@@ -21,7 +21,7 @@ const VALUES = ['fifth', 'high_school', NO_LEVEL];
 // Advanced carries no grade in either set: the default prose reads above grade 12.
 export const READING_LEVEL_LABELS = {
   grades:        { fifth: 'Grades 4–5', high_school: 'Grades 8–9', [NO_LEVEL]: 'Advanced' },
-  accessibility: { fifth: 'Simpler',    high_school: 'Standard',   [NO_LEVEL]: 'Advanced' },
+  accessibility: { fifth: 'Easy',       high_school: 'Standard',   [NO_LEVEL]: 'Advanced' },
 };
 export const DEFAULT_LABEL_SET = 'grades';
 

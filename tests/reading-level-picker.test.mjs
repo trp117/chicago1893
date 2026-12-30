@@ -34,11 +34,11 @@ const RL = await import(`${ROOT}/engine/services/ReadingLevel.js`);
 console.log('\nCONFIG');
 delete process.env.READING_LEVEL_LABELS;   // the page tests below use the default set
 const optionsAre = (env, labels) => JSON.stringify(RP.readingLevelOptions(env)) === JSON.stringify(['fifth', 'high_school', 'enthusiast'].map((value, i) => ({ value, label: labels[i] })));
-const GRADES = ['Grades 4–5', 'Grades 8–9', 'Advanced'], ACCESS = ['Simpler', 'Standard', 'Advanced'];
+const GRADES = ['Grades 4–5', 'Grades 8–9', 'Advanced'], ACCESS = ['Easy', 'Standard', 'Advanced'];
 check('labels: grade set by default, for "grades" and for an unknown name', [undefined, '', 'grades', 'nonsense', 'constructor'].every(v => optionsAre({ READING_LEVEL_LABELS: v }, GRADES)));
-check('labels: READING_LEVEL_LABELS=accessibility → Simpler / Standard / Advanced, same values', optionsAre({ READING_LEVEL_LABELS: 'accessibility' }, ACCESS) && optionsAre({ READING_LEVEL_LABELS: ' Accessibility ' }, ACCESS));
+check('labels: READING_LEVEL_LABELS=accessibility → Easy / Standard / Advanced, same values', optionsAre({ READING_LEVEL_LABELS: 'accessibility' }, ACCESS) && optionsAre({ READING_LEVEL_LABELS: ' Accessibility ' }, ACCESS));
 check('the configured default is Standard / Grades 8–9 (high_school)', RP.DEFAULT_READING_LEVEL === 'high_school');
-check('Simpler and Standard are the engine\'s levels; Advanced is no level', RL.READING_LEVEL_IDS.slice().sort().join() === 'fifth,high_school'
+check('Easy and Standard are the engine\'s levels; Advanced is no level', RL.READING_LEVEL_IDS.slice().sort().join() === 'fifth,high_school'
   && RL.normalizeReadingLevel('enthusiast', { READING_LEVELS_ENABLED: 'true' }) === null);
 const DEFAULT = RP.DEFAULT_READING_LEVEL;
 
@@ -93,7 +93,7 @@ try {
   const baked = (await realFetch(`${bakeBase}/game/api/start`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scenarioId: SCENARIO_ID, roleId: ROLE_ID, narrativeStyle: 'focused', onboardingFlow: 'streamlined' }) })
     .then(r => r.text())).split('\n').filter(l => l.startsWith('data: ')).map(l => JSON.parse(l.slice(6))).find(e => e.type === 'done');
   const cut = t => ({ narrative: `${t} The ramp drops.`, instruction: 'Your move:', choices: ['Crawl to the man', 'Call for help'] });
-  const CUT = { enthusiast: 'LEAN CUT.', high_school: 'STANDARD CUT.', fifth: 'SIMPLER CUT.' };
+  const CUT = { enthusiast: 'LEAN CUT.', high_school: 'STANDARD CUT.', fifth: 'EASY CUT.' };
   const row = { scenario_id: SCENARIO_ID, role_id: ROLE_ID, status: 'ready', content: {
     intro: { name: 'Dog Green', place: 'Omaha Beach', date: 'June 6, 1944', wide: 'The first wave.', role: 'Battalion Medic', character: 'Too many wounded.' },
     lean: cut(CUT.enthusiast), levels: { fifth: cut(CUT.fifth), high_school: cut(CUT.high_school) },
@@ -233,7 +233,7 @@ try {
     const pg = await open(on, '/?level=fifth');
     await until(() => pg.select());
     const { opening } = await playColdOpen(pg);
-    check('?level=fifth, control untouched → plays Simpler', opening.includes(CUT.fifth));
+    check('?level=fifth, control untouched → plays Easy', opening.includes(CUT.fifth));
     const grid = await open(on, '/moments?level=fifth');
     check('?level= on the card grid is kept for the story picked from it', grid.w.sessionStorage.getItem('reading-level') === 'fifth');
     const gridPlain = await open(on, '/moments');
